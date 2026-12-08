@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аукцион Suna Nort — редактор</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Forum&family=Great+Vibes&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stage.css">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<header class="top">
+  <svg class="top-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z"/></svg>
+  <h1>Редактор аукциона</h1><span class="top-sub">editor</span>
+  <div class="grow"></div>
+  <div class="seg" role="group" aria-label="Что показывать зрителям">
+    <button id="viewAuction" class="on">Список игр</button><button id="viewWheel">Колесо</button>
+  </div>
+  <button id="layoutBtn" class="ghost">Расстановка: выкл</button>
+  <button id="openPresent" class="solid">Открыть окно презентации</button>
+</header>
+
+<main class="wrap">
+  <section class="left">
+    <div class="preview-frame"><div id="preview"></div></div>
+    <div class="layout-bar" id="layoutBar" hidden>
+      <span>Перетаскивай блоки мышкой, тяни за уголок, чтобы изменить размер. Расстановка своя у «Списка игр» и у «Колеса».</span>
+      <label class="chk"><input type="checkbox" id="snap" checked> привязка к сетке</label>
+      <button id="layoutReset" class="ghost small">Вернуть как было</button>
+    </div>
+    <div class="quick">
+      <div class="q-timer">
+        <div class="q-label">таймер</div>
+        <div class="q-digits" id="qDigits">10:00</div>
+        <div class="q-state" id="qState"></div>
+      </div>
+      <div class="q-btns">
+        <button id="tStart" class="solid">Старт</button>
+        <button id="tPause" class="ghost">Пауза</button>
+        <button id="tPlus" class="ghost">+1 мин</button>
+        <button id="tMinus" class="ghost">−1 мин</button>
+        <button id="tReset" class="ghost">Сброс</button>
+      </div>
+      <div class="q-wheel">
+        <button id="spinBtn" class="solid big">Крутить колесо</button>
+        <div class="q-result" id="qResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="right">
+    <details class="panel" open>
+      <summary>Добавить ставку <span class="sum-sub">new bid</span></summary>
+      <form id="bidForm" autocomplete="off">
+        <label for="bGame">игра</label>
+        <input id="bGame" list="gamesList" placeholder="начни вводить или впиши новую">
+        <datalist id="gamesList"></datalist>
+        <div class="row2">
+          <div><label for="bAmount">сумма</label><input id="bAmount" type="number" min="0" step="any" inputmode="decimal"></div>
+          <div><label for="bCur">валюта</label><select id="bCur"></select></div>
+        </div>
+        <label for="bNick">ник</label>
+        <input id="bNick" placeholder="кто поставил">
+        <div class="hint" id="bHint"></div>
+        <button type="submit" class="solid big">+ Добавить ставку</button>
+      </form>
+    </details>
+
+    <details class="panel" open>
+      <summary>Игры и ставки</summary>
+      <div class="games" id="gamesBox"></div>
+      <div class="sub-h">последние ставки</div>
+      <div class="bids" id="bidsBox"></div>
+    </details>
+
+    <details class="panel">
+      <summary>Таймер</summary>
+      <div class="row2">
+        <div><label for="sDur">длительность, мин</label><input id="sDur" type="number" min="0.5" step="0.5"></div>
+        <div class="chk-cell"><label class="chk"><input type="checkbox" id="sExt"> продлевать</label></div>
+      </div>
+      <div class="row2">
+        <div><label for="sThr">если ставка в последние, сек</label><input id="sThr" type="number" min="5" step="5"></div>
+        <div><label for="sBy">добавить, сек</label><input id="sBy" type="number" min="5" step="5"></div>
+      </div>
+    </details>
+
+    <details class="panel">
+      <summary>Ставки и валюты</summary>
+      <div class="row2">
+        <div><label for="sMinNew">мин. ставка за новую игру</label><input id="sMinNew" type="number" min="0" step="any"></div>
+        <div><label for="sMin">мин. ставка вообще</label><input id="sMin" type="number" min="0" step="any"></div>
+      </div>
+      <div class="hint">суммы — в основной валюте. 0 — без ограничения</div>
+      <label for="sBase">основная валюта (в ней считаются суммы и шансы)</label>
+      <select id="sBase"></select>
+      <div class="sub-h">курсы</div>
+      <div id="curBox" class="curs"></div>
+      <button id="curAdd" class="ghost small">+ добавить валюту</button>
+    </details>
+
+    <details class="panel">
+      <summary>Колесо</summary>
+      <label for="wVar">вид колеса</label>
+      <select id="wVar"></select>
+      <label for="wSec">длительность вращения, сек</label>
+      <input id="wSec" type="number" min="3" max="40" step="1">
+      <div class="sub-h">текст в колесе</div>
+      <div class="swatches" id="wColors"></div>
+      <div class="row2">
+        <label class="chk"><input type="checkbox" id="wOutline"> обводка</label>
+        <div class="range-line"><label for="wSize">размер</label><input id="wSize" type="range" min="16" max="34"><b id="wSizeV"></b></div>
+      </div>
+      <button id="resultClear" class="ghost small">Сбросить результат колеса</button>
+    </details>
+
+    <details class="panel">
+      <summary>Оформление</summary>
+      <label for="dTitle">заголовок</label><input id="dTitle">
+      <label for="dSub">подпись прописью под заголовком</label><input id="dSub">
+      <div class="sub-h">фон</div>
+      <div class="bg-line">
+        <label class="file-btn ghost small">Загрузить картинку или видео<input type="file" id="bgFile" accept="image/*,video/*" hidden></label>
+        <button id="bgClear" class="ghost small">Убрать фон</button>
+      </div>
+      <div class="hint" id="bgInfo"></div>
+      <label class="chk"><input type="checkbox" id="bgLoop"> зациклить видео</label>
+      <div class="range-line"><label for="bgDim">затемнение</label><input id="bgDim" type="range" min="0" max="80"><b id="bgDimV"></b></div>
+      <div class="sub-h">снег</div>
+      <label class="chk"><input type="checkbox" id="snowOn"> включён</label>
+      <div class="range-line"><label for="snowDen">густота</label><input id="snowDen" type="range" min="10" max="120" step="5"><b id="snowDenV"></b></div>
+    </details>
+
+    <details class="panel">
+      <summary>Звуки</summary>
+      <div class="range-line"><label for="sVol">громкость</label><input id="sVol" type="range" min="0" max="100"><b id="sVolV"></b></div>
+      <div class="chk-grid">
+        <label class="chk"><input type="checkbox" data-snd="bid"> ставка</label>
+        <label class="chk"><input type="checkbox" data-snd="extend"> продление</label>
+        <label class="chk"><input type="checkbox" data-snd="spin"> вращение</label>
+        <label class="chk"><input type="checkbox" data-snd="win"> победа</label>
+        <label class="chk"><input type="checkbox" data-snd="end"> конец таймера</label>
+      </div>
+      <button id="sTest" class="ghost small">Проверить звук</button>
+      <div class="hint">звук играет в этом окне — в OBS его подхватит захват звука рабочего стола</div>
+    </details>
+
+    <details class="panel">
+      <summary>Данные</summary>
+      <div class="btn-col">
+        <button id="newAuction" class="ghost">Новый аукцион (очистить игры и ставки)</button>
+        <button id="exportBtn" class="ghost">Сохранить резервную копию</button>
+        <label class="file-btn ghost">Загрузить резервную копию<input type="file" id="importFile" accept="application/json" hidden></label>
+        <button id="resetAll" class="ghost danger">Сбросить все настройки</button>
+      </div>
+      <div class="hint">всё хранится в этом браузере. Окно презентации открывай из этого же браузера.</div>
+    </details>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/store.js"></script>
+<script src="js/bgstore.js"></script>
+<script src="js/wheels.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аукцион — презентация</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Forum&family=Great+Vibes&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stage.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #1E2147; overflow: hidden; }
+  #host { position: fixed; inset: 0; }
+  body.idle { cursor: none; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<script src="js/store.js"></script>
+<script src="js/bgstore.js"></script>
+<script src="js/wheels.js"></script>
+<script src="js/stage.js"></script>
+<script>
+  const stage = new Stage(document.getElementById('host'));
+  const draw = () => stage.update(AuctionStore.state);
+  stage.fit(); draw();
+  window.addEventListener('resize', () => stage.fit());
+  AuctionStore.onChange(draw);
+  document.fonts && document.fonts.ready.then(draw);
+  // двойной клик — во весь экран; курсор прячется, если мышь не двигается
+  document.addEventListener('dblclick', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); });
+  let idleT; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); };
+  document.addEventListener('mousemove', wake); wake();
+</script>
+</body>
+</html>
