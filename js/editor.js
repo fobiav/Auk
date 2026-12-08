@@ -261,6 +261,7 @@
     bindRange('snowDen', 'snowDenV', () => st().settings.snow.density, (v) => { st().settings.snow.density = v; }),
     bindRange('sVol', 'sVolV', () => st().settings.sound.volume, (v) => { st().settings.sound.volume = v; }, (v) => v + '%')
   ];
+  document.querySelectorAll('.align-seg [data-align]').forEach((b) => b.addEventListener('click', () => { st().timerNoteAlign = b.dataset.align; save(); renderAll(); }));
   document.querySelectorAll('[data-snd]').forEach((c) => c.addEventListener('change', () => { st().settings.sound[c.dataset.snd] = c.checked; save(); }));
   $('sTest').addEventListener('click', () => { Sound.unlock(); Sound.win(); });
 
@@ -339,6 +340,7 @@
     renderSwatches();
     renderCurrencies();
     document.querySelectorAll('[data-snd]').forEach((c) => { c.checked = !!s.settings.sound[c.dataset.snd]; });
+    document.querySelectorAll('.align-seg [data-align]').forEach((b) => { const on = (s.timerNoteAlign || 'left') === b.dataset.align; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const bg = s.settings.bg;
     $('bgInfo').textContent = bg.type === 'none' ? 'сейчас фон по брендбуку' : (bg.type === 'video' ? 'видео: ' : 'картинка: ') + (bg.name || '');
   }

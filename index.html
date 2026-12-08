@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Forum&family=Great+Vibes&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/stage.css?v=20261208b">
-<link rel="stylesheet" href="css/editor.css?v=20261208b">
+<link rel="stylesheet" href="css/stage.css?v=20261208c">
+<link rel="stylesheet" href="css/editor.css?v=20261208c">
 </head>
 <body>
 <header class="top">
@@ -85,7 +85,10 @@
         <div><label for="sThr">если ставка в последние, сек</label><input id="sThr" type="number" min="5" step="5"></div>
         <div><label for="sBy">добавить, сек</label><input id="sBy" type="number" min="5" step="5"></div>
       </div>
-      <label for="tNote">текст под таймером</label>
+      <div class="note-head"><label for="tNote">текст под таймером</label>
+        <div class="align-seg" role="group" aria-label="Выравнивание текста под таймером">
+          <button type="button" data-align="left" aria-label="По левому краю" title="По левому краю"><svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><line x1="1" y1="2" x2="19" y2="2" stroke="currentColor" stroke-width="2"/><line x1="1" y1="6" x2="13" y2="6" stroke="currentColor" stroke-width="2"/><line x1="1" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="2"/><line x1="1" y1="14" x2="11" y2="14" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" data-align="center" aria-label="По центру" title="По центру"><svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><line x1="1" y1="2" x2="19" y2="2" stroke="currentColor" stroke-width="2"/><line x1="4" y1="6" x2="16" y2="6" stroke="currentColor" stroke-width="2"/><line x1="1" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="2"/><line x1="5" y1="14" x2="15" y2="14" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" data-align="right" aria-label="По правому краю" title="По правому краю"><svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><line x1="1" y1="2" x2="19" y2="2" stroke="currentColor" stroke-width="2"/><line x1="7" y1="6" x2="19" y2="6" stroke="currentColor" stroke-width="2"/><line x1="1" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="2"/><line x1="9" y1="14" x2="19" y2="14" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" data-align="justify" aria-label="По ширине" title="По ширине"><svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><line x1="1" y1="2" x2="19" y2="2" stroke="currentColor" stroke-width="2"/><line x1="1" y1="6" x2="19" y2="6" stroke="currentColor" stroke-width="2"/><line x1="1" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="2"/><line x1="1" y1="14" x2="19" y2="14" stroke="currentColor" stroke-width="2"/></svg></button>
+        </div></div>
       <textarea id="tNote" rows="4" placeholder="например, правила аукциона. Если оставить пустым — покажется правило продления"></textarea>
       <div class="hint">Enter — новая строка. Если текст не помещается, он станет мельче; блок таймера можно увеличить в «Расстановке»</div>
     </details>
@@ -165,11 +168,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=20261208b"></script>
-<script src="js/bgstore.js?v=20261208b"></script>
-<script src="js/wheels.js?v=20261208b"></script>
-<script src="js/stage.js?v=20261208b"></script>
-<script src="js/sound.js?v=20261208b"></script>
-<script src="js/editor.js?v=20261208b"></script>
+<script src="js/store.js?v=20261208c"></script>
+<script src="js/bgstore.js?v=20261208c"></script>
+<script src="js/wheels.js?v=20261208c"></script>
+<script src="js/stage.js?v=20261208c"></script>
+<script src="js/sound.js?v=20261208c"></script>
+<script src="js/editor.js?v=20261208c"></script>
 </body>
 </html>

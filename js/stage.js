@@ -318,6 +318,7 @@
       const lines = note.split('\n').map((l) => l.trim()).filter(Boolean);
       this.tmNote.innerHTML = lines.map((l) => `<div class="tm-line"><span style="flex:none;display:block;width:0.65em;height:0.65em;margin-top:0.28em">${STAR.replace('<svg ', '<svg width="100%" height="100%" ')}</span><b>${esc(l)}</b></div>`).join('');
       this.tmNote.style.display = lines.length ? '' : 'none';
+      this.tmNote.dataset.align = ['left', 'center', 'right', 'justify'].includes(st.timerNoteAlign) ? st.timerNoteAlign : 'left';
       if (box) {
         let dig = Math.round(Math.min(box.h * 0.52, box.w * 0.27)), lab = Math.round(box.h * 0.2), ns = 24;
         const tb = this.blocks.timer;

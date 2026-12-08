@@ -111,3 +111,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .stage-editor.layout-on .blk.overlap { outline-color: #E0556F; }
 
 @media (max-width: 900px) { .right { max-width: none; } }
+
+.note-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 8px !important; }
+.note-head label { margin: 0 0 3px !important; }
+.align-seg { display: flex; flex: none; }
+.align-seg button { width: 40px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; margin-left: -2px; border: 2px solid var(--c3); background: #fff; color: var(--c3); }
+.align-seg button.on { background: var(--c3); color: #fff; }

@@ -34,6 +34,7 @@
       title: 'Во что играем дальше?',
       subtitle: 'next game auction',
       timerNote: '',
+      timerNoteAlign: 'left',
       games: [],
       bids: [],
       settings: {
