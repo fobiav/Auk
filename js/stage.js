@@ -79,10 +79,10 @@
 
       // таймер
       const timer = mk('timer', 'b-timer');
-      timer.innerHTML = `<div class="tm-label">до конца аукциона</div><div class="tm-digits">00:00</div><div class="tm-note"><span>${STAR}</span><b></b></div>`;
+      timer.innerHTML = `<div class="tm-label">до конца аукциона</div><div class="tm-digits">00:00</div><div class="tm-note"></div>`;
       this.tmLabel = timer.querySelector('.tm-label');
       this.tmDigits = timer.querySelector('.tm-digits');
-      this.tmNote = timer.querySelector('.tm-note b');
+      this.tmNote = timer.querySelector('.tm-note');
 
       // колесо
       const wheel = mk('wheel', 'b-wheel');
@@ -315,13 +315,13 @@
       const ts = st.settings.timer;
       const custom = (st.timerNote || '').trim();
       const note = custom || (ts.extendOn ? `ставка в последние ${ts.threshold} сек = +${ts.extendBy} сек` : '');
-      this.tmNote.textContent = note;
-      this.tmNote.parentElement.style.display = note ? '' : 'none';
-      this.tmNote.parentElement.classList.toggle('custom', !!custom);
+      const lines = note.split('\n').map((l) => l.trim()).filter(Boolean);
+      this.tmNote.innerHTML = lines.map((l) => `<div class="tm-line"><span>${STAR}</span><b>${esc(l)}</b></div>`).join('');
+      this.tmNote.style.display = lines.length ? '' : 'none';
       if (box) {
         let dig = Math.round(Math.min(box.h * 0.52, box.w * 0.27)), lab = Math.round(box.h * 0.2), ns = 24;
         const tb = this.blocks.timer;
-        const apply = () => { this.tmDigits.style.fontSize = dig + 'px'; this.tmLabel.style.fontSize = lab + 'px'; this.tmNote.parentElement.style.fontSize = ns + 'px'; };
+        const apply = () => { this.tmDigits.style.fontSize = dig + 'px'; this.tmLabel.style.fontSize = lab + 'px'; this.tmNote.style.fontSize = ns + 'px'; };
         apply();
         let guard = 80;
         while (guard-- > 0 && tb.scrollHeight > tb.clientHeight + 1) {
