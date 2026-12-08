@@ -78,11 +78,13 @@ svg { overflow: visible; }
 @keyframes sn-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 
 /* таймер */
-.b-timer { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14px 24px; background: rgba(255,255,255,0.78); border: 2px solid #fff; }
+.b-timer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; text-align: center; padding: 14px 24px; background: rgba(255,255,255,0.78); border: 2px solid #fff; }
 .tm-label { font-family: var(--f-script); color: var(--c3); line-height: 1.1; }
 .tm-digits { font-family: var(--f-title); line-height: 1; color: var(--navy); letter-spacing: 2px; font-variant-numeric: tabular-nums; }
-.tm-note { display: flex; align-items: center; gap: 10px; font-size: 24px; color: var(--c3); }
-.tm-note span { width: 16px; height: 16px; fill: var(--c3); }
+.tm-note { display: flex; align-items: flex-start; justify-content: center; gap: 10px; font-size: 24px; line-height: 1.2; color: var(--c3); max-width: 100%; }
+.tm-note b { font-weight: 400; white-space: pre-line; text-align: center; }
+.tm-note.custom span { display: none; }
+.tm-note span { flex: none; width: 16px; height: 16px; margin-top: 0.3em; fill: var(--c3); }
 .tm-note span svg { width: 100%; height: 100%; display: block; }
 .b-timer.urgent .tm-digits { color: var(--c3); animation: sn-pulse 1s ease-in-out infinite; }
 @keyframes sn-pulse { 50% { opacity: 0.55; } }

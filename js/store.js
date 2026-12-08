@@ -9,7 +9,7 @@
       leader: { x: 88,   y: 220, w: 1120, h: 130 },
       list:   { x: 88,   y: 376, w: 1120, h: 424 },
       ticker: { x: 88,   y: 820, w: 1120, h: 225 },
-      timer:  { x: 1300, y: 60,  w: 540,  h: 270 }
+      timer:  { x: 1300, y: 50,  w: 540,  h: 310 }
     },
     wheel: {
       title:  { x: 88,   y: 48,  w: 1120, h: 150 },
@@ -33,6 +33,7 @@
       v: VERSION,
       title: 'Во что играем дальше?',
       subtitle: 'next game auction',
+      timerNote: '',
       games: [],
       bids: [],
       settings: {

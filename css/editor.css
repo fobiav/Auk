@@ -56,6 +56,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .panel form { display: flex; flex-direction: column; gap: 6px; }
 .panel label:not(.chk):not(.file-btn) { display: block; margin-top: 8px; margin-bottom: 3px; font-family: var(--f-body); font-size: 18px; color: var(--c3); text-transform: lowercase; }
 .panel form label { margin-top: 4px !important; }
+.panel textarea { width: 100%; padding: 8px 10px; border: 2px solid var(--c1); background: #fff; font: inherit; resize: vertical; }
 .panel input:not([type=checkbox]):not([type=range]):not([type=color]), .panel select { width: 100%; padding: 8px 10px; border: 2px solid var(--c1); background: #fff; }
 .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .chk { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; margin-top: 10px; cursor: pointer; }

@@ -254,6 +254,7 @@
     bindRange('wSize', 'wSizeV', () => WT().size, (v) => { WT().size = v; }),
     bindText('dTitle', () => st().title, (v) => { st().title = v; }),
     bindText('dSub', () => st().subtitle, (v) => { st().subtitle = v; }),
+    bindText('tNote', () => st().timerNote || '', (v) => { st().timerNote = v; }),
     bindChk('bgLoop', () => st().settings.bg.loop, (v) => { st().settings.bg.loop = v; }),
     bindRange('bgDim', 'bgDimV', () => st().settings.bg.dim, (v) => { st().settings.bg.dim = v; }, (v) => v + '%'),
     bindChk('snowOn', () => st().settings.snow.on, (v) => { st().settings.snow.on = v; }),

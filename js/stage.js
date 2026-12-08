@@ -279,7 +279,7 @@
         r.querySelector('.r-pct').textContent = g.pct.toFixed(1).replace('.', ',') + '%';
       });
       for (const [id, r] of this.rows) if (!seen.has(id)) { r.remove(); this.rows.delete(id); }
-      this.listMore.textContent = n > fit ? '+ ещё ' + (n - fit) : (n === 0 ? 'добавь первую игру в редакторе' : '');
+      this.listMore.textContent = n > fit ? '+ ещё ' + (n - fit) : '';
 
       // подсветка строки с новой ставкой
       const last = st.bids[st.bids.length - 1];
@@ -313,11 +313,21 @@
       const lab = { idle: 'аукцион скоро начнётся', running: 'до конца аукциона', paused: 'таймер на паузе', ended: 'аукцион окончен' }[t.state];
       this.tmLabel.textContent = lab;
       const ts = st.settings.timer;
-      this.tmNote.textContent = ts.extendOn ? `ставка в последние ${ts.threshold} сек = +${ts.extendBy} сек` : '';
-      this.tmNote.parentElement.style.display = ts.extendOn ? '' : 'none';
+      const custom = (st.timerNote || '').trim();
+      const note = custom || (ts.extendOn ? `ставка в последние ${ts.threshold} сек = +${ts.extendBy} сек` : '');
+      this.tmNote.textContent = note;
+      this.tmNote.parentElement.style.display = note ? '' : 'none';
+      this.tmNote.parentElement.classList.toggle('custom', !!custom);
       if (box) {
-        this.tmDigits.style.fontSize = Math.round(Math.min(box.h * 0.52, box.w * 0.27)) + 'px';
-        this.tmLabel.style.fontSize = Math.round(box.h * 0.2) + 'px';
+        let dig = Math.round(Math.min(box.h * 0.52, box.w * 0.27)), lab = Math.round(box.h * 0.2), ns = 24;
+        const tb = this.blocks.timer;
+        const apply = () => { this.tmDigits.style.fontSize = dig + 'px'; this.tmLabel.style.fontSize = lab + 'px'; this.tmNote.parentElement.style.fontSize = ns + 'px'; };
+        apply();
+        let guard = 80;
+        while (guard-- > 0 && tb.scrollHeight > tb.clientHeight + 1) {
+          if (ns > 20) ns -= 1; else if (dig > 90) { dig -= 6; lab = Math.max(30, lab - 2); } else if (ns > 14) ns -= 1; else if (dig > 48) dig -= 6; else break;
+          apply();
+        }
       }
       this.tickTimer();
     }
