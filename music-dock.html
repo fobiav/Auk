@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Музыка — пульт</title>
+<meta name="robots" content="noindex">
+<style>
+@font-face { font-family: 'SunaDruzhok'; src: url('fonts/Druzhok.otf'); }
+@font-face { font-family: 'SunaSouthern'; src: url('fonts/Southern-web.ttf'); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1E2030; color: #C9D2EA; font: 14px/1.35 'SunaSouthern', Georgia, serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+.top { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(179,200,241,.12); }
+.brand { font-family: 'SunaDruzhok', Georgia, serif; font-size: 17px; text-transform: uppercase; letter-spacing: .08em; color: #B3C8F1; }
+.conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #8E9BC4; background: none; border: 0; padding: 4px 0; cursor: pointer; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #C77B8B; flex: none; }
+.dot.ok { background: #8FCBA4; }
+.dot.wait { background: #D9C27A; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
+.sec { padding: 12px 2px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid rgba(179,200,241,.12); }
+.sec:first-child { border-top: 0; }
+.h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: 'SunaDruzhok', Georgia, serif; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #8E9BC4; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; background: rgba(255,255,255,.06); border: 0; color: #DCE6FA; cursor: pointer; }
+.btn:hover { background: rgba(255,255,255,.1); }
+.btn:active { background: rgba(126,150,212,.25); }
+.btn:focus-visible, .in:focus-visible, input:focus-visible { outline: 2px solid #7E96D4; outline-offset: 1px; }
+.btn.ghost { background: transparent; color: #8E9BC4; }
+.btn { white-space: nowrap; }
+@media (max-width: 290px) { .btn { padding: 0 6px; font-size: 13px; } .grid2 { gap: 6px; } .vol, .lbl { grid-template-columns: 50px minmax(0, 1fr) 28px; } .lbl { grid-template-columns: 50px minmax(0, 1fr); } }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.in { width: 100%; min-width: 0; min-height: 32px; padding: 6px 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(179,200,241,.18); color: #EEF2FA; }
+.in::placeholder { color: #6E7AA3; }
+.row { display: flex; gap: 6px; }
+.row .in { flex: 1; }
+.row .btn { flex: none; }
+.now { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.disc { flex: none; width: 44px; height: 44px; color: #B3C8F1; }
+.disc.spin { animation: spin 5s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.now .t { min-width: 0; flex: 1; }
+.title { color: #EEF2FA; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 13px; color: #8E9BC4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prog { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8E9BC4; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 2px; background: rgba(179,200,241,.18); }
+.bar i { display: block; height: 100%; width: 0; background: #7E96D4; }
+.vol { display: grid; grid-template-columns: 58px minmax(0, 1fr) 30px; align-items: center; gap: 8px; }
+.vol span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: #7E96D4; }
+input[type=checkbox], input[type=radio] { accent-color: #7E96D4; }
+.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: 'SunaSouthern', Georgia, serif; text-transform: none; letter-spacing: 0; font-size: 13px; color: #C9D2EA; }
+.item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255,255,255,.035); min-width: 0; }
+.item.drag { opacity: .4; }
+.item.over { box-shadow: inset 0 2px 0 #7E96D4; }
+.grip { color: #5D6890; cursor: grab; user-select: none; flex: none; }
+.item .t { min-width: 0; flex: 1; }
+.item .x { min-height: 26px; width: 26px; padding: 0; flex: none; }
+.empty { font-size: 13px; color: #6E7AA3; padding: 2px 0; }
+.pl { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255,255,255,.035); cursor: pointer; min-width: 0; }
+.pl.cur { background: rgba(126,150,212,.14); box-shadow: inset 2px 0 0 #7E96D4; }
+.pl .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #EEF2FA; }
+.pl .s { font-size: 12px; color: #8E9BC4; flex: none; }
+.lbl { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; }
+select.in { appearance: auto; }
+.settings { display: none; }
+.settings.on { display: flex; }
+.hint { font-size: 12px; color: #8E9BC4; }
+.err { color: #E39AAA; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="brand">Музыка</span>
+  <button class="conn" id="connBtn" type="button" aria-label="Настройки подключения"><span class="dot" id="dot"></span><span id="connText">нет связи</span></button>
+</div>
+<div class="body" id="body">
+
+  <div class="sec settings" id="settings">
+    <div class="h"><span>Подключение к OBS</span></div>
+    <label class="lbl"><span>порт</span><input class="in" id="port" inputmode="numeric" value="4455"></label>
+    <label class="lbl"><span>пароль</span><input class="in" id="pass" type="password" autocomplete="off"></label>
+    <div class="hint">Тот же пароль, что в «Инструменты → Настройки сервера WebSocket» и в настройках виджета.</div>
+    <label class="chk" style="font-size:13px"><input type="checkbox" id="noSpin">не крутить пластинку</label>
+    <button class="btn" id="connect" type="button">Подключиться</button>
+    <div class="hint" id="connMsg"></div>
+  </div>
+
+  <div class="sec">
+    <div class="now">
+      <svg class="disc" id="disc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.2"/><circle cx="50" cy="50" r="29" fill="none" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="3 3"/><path d="M21 31A35 35 0 0 1 42 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="16" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2"/><path d="M50 40C51 46 54 49 60 50C54 51 51 54 50 60C49 54 46 51 40 50C46 49 49 46 50 40Z" fill="currentColor"/></svg>
+      <div class="t"><div class="title" id="nowTitle">—</div><div class="sub" id="nowSub">ничего не играет</div></div>
+    </div>
+    <div class="prog"><span id="tCur">0:00</span><div class="bar"><i id="tBar"></i></div><span id="tDur">0:00</span></div>
+    <div class="grid2">
+      <button class="btn" id="pp" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" id="ppIcon"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="ppText">Пауза</span></button>
+      <button class="btn" id="skip" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Пропустить</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="h"><span>Громкость</span></div>
+    <label class="vol"><span>фон</span><input type="range" id="volBg" min="0" max="100" value="40"><span id="volBgV">40</span></label>
+    <label class="vol"><span>заказы</span><input type="range" id="volReq" min="0" max="100" value="60"><span id="volReqV">60</span></label>
+  </div>
+
+  <div class="sec">
+    <div class="h"><span id="qHead">Заказы · 0</span><label class="chk"><input type="checkbox" id="accepting" checked>приём открыт</label></div>
+    <div id="queue"></div>
+    <div class="row"><input class="in" id="addUrl" placeholder="ссылка на трек" aria-label="Ссылка на трек"><button class="btn" id="addBtn" type="button">+ трек</button></div>
+  </div>
+
+  <div class="sec">
+    <div class="h"><span>Плейлисты</span></div>
+    <div id="lists" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div class="grid2">
+      <button class="btn" id="plPlay" type="button">▶ Включить</button>
+      <button class="btn" id="plShuffle" type="button">⤨ Перемешать</button>
+    </div>
+    <div class="row"><input class="in" id="plUrl" placeholder="ссылка на плейлист YouTube" aria-label="Ссылка на плейлист"><button class="btn" id="plAdd" type="button">+ плейлист</button></div>
+  </div>
+
+  <div class="sec">
+    <div class="h"><span>Плашка</span></div>
+    <label class="chk"><input type="checkbox" id="plate" checked>показывать на экране</label>
+    <label class="chk"><input type="checkbox" id="light">светлый фон</label>
+    <label class="lbl"><span>место</span><select class="in" id="pos">
+      <option value="tl">слева сверху</option><option value="tc">сверху по центру</option><option value="tr">справа сверху</option>
+      <option value="bl">слева снизу</option><option value="bc">снизу по центру</option><option value="br">справа снизу</option></select></label>
+    <label class="lbl"><span>вид</span><select class="in" id="layout"><option value="row">А · рядом</option><option value="line">Б · строка</option><option value="center">В · по центру</option></select></label>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var LS = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  var cfg = LS.get('smDock', { port: 4455, pass: '', noSpin: false });
+  var lists = LS.get('smDockLists', []);
+  var selected = LS.get('smDockSel', '');
+  var st = null, lastSeen = 0, ws = null, ok = false, reqId = 0, retryT = null;
+  var dragging = false, lastQueueKey = '', busy = {};
+
+  $('port').value = cfg.port; $('pass').value = cfg.pass; $('noSpin').checked = !!cfg.noSpin;
+
+  function setConn(state, text) {
+    $('dot').className = 'dot' + (state === 'ok' ? ' ok' : state === 'wait' ? ' wait' : '');
+    $('connText').textContent = text;
+  }
+  $('connBtn').onclick = function () { $('settings').classList.toggle('on'); };
+  $('connect').onclick = function () {
+    cfg.port = +$('port').value || 4455; cfg.pass = $('pass').value; cfg.noSpin = $('noSpin').checked;
+    LS.set('smDock', cfg); connect();
+  };
+  $('noSpin').onchange = function () { cfg.noSpin = this.checked; LS.set('smDock', cfg); render(); };
+
+  /* --- OBS WebSocket --- */
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function sha(str) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(b64); }
+  function connect() {
+    clearTimeout(retryT);
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    ok = false; setConn('wait', 'подключаюсь…'); $('connMsg').textContent = '';
+    try { ws = new WebSocket('ws://127.0.0.1:' + (cfg.port || 4455)); } catch (e) { return retry(); }
+    ws.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.op === 0) {
+        var ident = { rpcVersion: 1, eventSubscriptions: 1 };
+        var a = m.d && m.d.authentication;
+        if (a) {
+          if (!cfg.pass) { setConn('', 'нужен пароль'); $('settings').classList.add('on'); $('connMsg').textContent = 'В OBS включён пароль — впиши его выше.'; return; }
+          sha(cfg.pass + a.salt).then(function (s) { return sha(s + a.challenge); }).then(function (au) { ident.authentication = au; ws.send(JSON.stringify({ op: 1, d: ident })); });
+        } else ws.send(JSON.stringify({ op: 1, d: ident }));
+      } else if (m.op === 2) {
+        ok = true; setConn('wait', 'жду виджет…'); $('settings').classList.remove('on');
+        send({ cmd: 'state' });
+      } else if (m.op === 5 && m.d && m.d.eventType === 'CustomEvent') {
+        var d = m.d.eventData || {};
+        if (d.target === 'sunaMusicDock' && d.type === 'state') { st = d; lastSeen = Date.now(); setConn('ok', 'на связи'); render(); }
+      }
+    };
+    ws.onclose = function (e) {
+      ok = false;
+      if (e && e.code === 4009) { setConn('', 'неверный пароль'); $('settings').classList.add('on'); $('connMsg').innerHTML = '<span class="err">Пароль не подошёл.</span>'; return; }
+      retry();
+    };
+  }
+  function retry() { setConn('', 'нет связи с OBS'); retryT = setTimeout(connect, 4000); }
+  function send(data) {
+    if (!ok || !ws) return;
+    data.target = 'sunaMusicWidget';
+    ws.send(JSON.stringify({ op: 6, d: { requestType: 'BroadcastCustomEvent', requestId: 'dk' + (++reqId), requestData: { eventData: data } } }));
+  }
+  setInterval(function () { if (ok && Date.now() - lastSeen > 4000) setConn('wait', 'виджет не отвечает'); }, 2000);
+
+  /* --- отрисовка --- */
+  function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var localT = 0, localD = 0, localAt = 0;
+  function render() {
+    if (!st) return;
+    var n = st.now;
+    $('nowTitle').textContent = n ? n.title : '—';
+    $('nowSub').textContent = n ? (n.kind + ' · ' + n.by) : (st.hasBg ? 'тишина' : 'фоновый плейлист не запущен');
+    localT = n ? n.t : 0; localD = n ? n.d : 0; localAt = Date.now();
+    tick();
+    $('disc').classList.toggle('spin', !!n && !st.paused && !cfg.noSpin);
+    $('ppText').textContent = st.paused ? 'Играть' : 'Пауза';
+    $('ppIcon').innerHTML = st.paused ? '<path d="M7 5l12 7-12 7z" fill="currentColor"/>' : '<path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>';
+    if (!busy.volBg) { $('volBg').value = st.bgVolume; $('volBgV').textContent = st.bgVolume; }
+    if (!busy.volReq) { $('volReq').value = st.reqVolume; $('volReqV').textContent = st.reqVolume; }
+    $('accepting').checked = !!st.accepting;
+    $('plate').checked = !!st.plate; $('light').checked = !!st.light;
+    if (document.activeElement !== $('pos')) $('pos').value = st.position;
+    if (document.activeElement !== $('layout')) $('layout').value = st.layout;
+    $('qHead').textContent = 'Заказы · ' + st.queue.length + (st.checking ? ' (+' + st.checking + ' на проверке)' : '');
+    var key = JSON.stringify(st.queue);
+    if (!dragging && key !== lastQueueKey) { lastQueueKey = key; drawQueue(); }
+    if (st.playlist && !lists.some(function (l) { return l.id === st.playlist; })) { addList(st.playlist, 'Мой плейлист'); }
+    drawLists();
+  }
+  function tick() {
+    if (!st || !st.now) { $('tCur').textContent = '0:00'; $('tDur').textContent = '0:00'; $('tBar').style.width = '0'; return; }
+    var t = localT + (st.paused ? 0 : (Date.now() - localAt) / 1000);
+    if (localD) t = Math.min(t, localD);
+    $('tCur').textContent = fmt(t); $('tDur').textContent = localD ? fmt(localD) : '—';
+    $('tBar').style.width = localD ? (t / localD * 100).toFixed(1) + '%' : '0';
+  }
+  setInterval(tick, 500);
+
+  function drawQueue() {
+    var box = $('queue');
+    if (!st.queue.length) { box.innerHTML = '<div class="empty">очередь пуста</div>'; return; }
+    box.innerHTML = st.queue.map(function (q, i) {
+      return '<div class="item" draggable="true" data-i="' + i + '"><span class="grip" aria-hidden="true">⋮⋮</span>' +
+        '<div class="t"><div class="title" style="font-size:14px">' + esc(q.title) + '</div><div class="sub" style="font-size:12px">' + esc(q.user) + '</div></div>' +
+        '<button class="btn ghost x" type="button" data-rm="' + i + '" aria-label="Убрать заказ">✕</button></div>';
+    }).join('');
+    box.style.display = 'flex'; box.style.flexDirection = 'column'; box.style.gap = '6px';
+  }
+  $('queue').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rm]'); if (!b) return;
+    var i = +b.getAttribute('data-rm'), q = st && st.queue[i];
+    if (q && confirmRm(q)) send({ cmd: 'remove', index: i });
+  });
+  function confirmRm(q) { return true; }
+  var dragFrom = -1;
+  $('queue').addEventListener('dragstart', function (e) {
+    var it = e.target.closest('.item'); if (!it) return;
+    dragFrom = +it.getAttribute('data-i'); dragging = true; it.classList.add('drag');
+    try { e.dataTransfer.setData('text/plain', String(dragFrom)); e.dataTransfer.effectAllowed = 'move'; } catch (er) {}
+  });
+  $('queue').addEventListener('dragover', function (e) {
+    var it = e.target.closest('.item'); if (!it) return; e.preventDefault();
+    [].forEach.call(document.querySelectorAll('.item.over'), function (n) { n.classList.remove('over'); });
+    it.classList.add('over');
+  });
+  $('queue').addEventListener('drop', function (e) {
+    var it = e.target.closest('.item'); if (!it) return; e.preventDefault();
+    var to = +it.getAttribute('data-i');
+    if (dragFrom >= 0 && to !== dragFrom) send({ cmd: 'move', from: dragFrom, to: to });
+  });
+  $('queue').addEventListener('dragend', function () { dragging = false; dragFrom = -1; lastQueueKey = ''; render(); });
+
+  /* --- кнопки --- */
+  $('pp').onclick = function () { send({ cmd: st && st.paused ? 'play' : 'pause' }); };
+  $('skip').onclick = function () { send({ cmd: 'skip' }); };
+  function volCtl(id, which) {
+    var el = $(id), t = null;
+    el.addEventListener('pointerdown', function () { busy[id] = true; });
+    el.addEventListener('input', function () {
+      busy[id] = true; $(id + 'V').textContent = el.value;
+      clearTimeout(t); t = setTimeout(function () { send({ cmd: 'volume', which: which, value: +el.value }); }, 120);
+    });
+    el.addEventListener('change', function () { send({ cmd: 'volume', which: which, value: +el.value }); setTimeout(function () { busy[id] = false; }, 1500); });
+  }
+  volCtl('volBg', 'bg'); volCtl('volReq', 'req');
+  $('accepting').onchange = function () { send({ cmd: 'accepting', value: this.checked }); };
+  $('addBtn').onclick = function () { var u = $('addUrl').value.trim(); if (!u) return; send({ cmd: 'add', url: u }); $('addUrl').value = ''; };
+  $('addUrl').onkeydown = function (e) { if (e.key === 'Enter') $('addBtn').click(); };
+  $('plate').onchange = function () { send({ cmd: 'plate', value: this.checked }); };
+  $('light').onchange = function () { send({ cmd: 'light', value: this.checked }); };
+  $('pos').onchange = function () { send({ cmd: 'position', value: this.value }); };
+  $('layout').onchange = function () { send({ cmd: 'layout', value: this.value }); };
+
+  /* --- плейлисты --- */
+  function listId(v) { var m = String(v).match(/[?&]list=([A-Za-z0-9_-]+)/); return m ? m[1] : (/^[A-Za-z0-9_-]{10,}$/.test(v) ? v : ''); }
+  function addList(id, name) {
+    if (lists.some(function (l) { return l.id === id; })) return;
+    lists.push({ id: id, name: name || ('Плейлист ' + (lists.length + 1)) });
+    LS.set('smDockLists', lists);
+    fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/playlist?list=' + id))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.title) { lists.forEach(function (l) { if (l.id === id && /^(Плейлист \d+|Мой плейлист)$/.test(l.name)) l.name = j.title; }); LS.set('smDockLists', lists); drawLists(); } })
+      .catch(function () {});
+  }
+  function drawLists() {
+    var box = $('lists');
+    if (!lists.length) { box.innerHTML = '<div class="empty">добавь ссылку на плейлист ниже</div>'; return; }
+    if (!selected || !lists.some(function (l) { return l.id === selected; })) selected = (st && st.playlist) || lists[0].id;
+    box.innerHTML = lists.map(function (l) {
+      var playing = st && st.playlist === l.id;
+      return '<label class="pl' + (l.id === selected ? ' cur' : '') + '"><input type="radio" name="pl" value="' + esc(l.id) + '"' + (l.id === selected ? ' checked' : '') + '>' +
+        '<span class="n">' + esc(l.name) + '</span>' + (playing ? '<span class="s">играет</span>' : '<button class="btn ghost x" type="button" data-del="' + esc(l.id) + '" aria-label="Убрать плейлист" style="min-height:22px;width:22px;padding:0">✕</button>') + '</label>';
+    }).join('');
+  }
+  $('lists').addEventListener('change', function (e) { if (e.target.name === 'pl') { selected = e.target.value; LS.set('smDockSel', selected); drawLists(); } });
+  $('lists').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del]'); if (!b) return; e.preventDefault();
+    var id = b.getAttribute('data-del'); lists = lists.filter(function (l) { return l.id !== id; }); LS.set('smDockLists', lists); drawLists();
+  });
+  $('plAdd').onclick = function () {
+    var id = listId($('plUrl').value.trim());
+    if (!id) { $('plUrl').value = ''; $('plUrl').placeholder = 'нужна ссылка с list=…'; return; }
+    addList(id); selected = id; LS.set('smDockSel', selected); $('plUrl').value = ''; drawLists();
+  };
+  $('plUrl').onkeydown = function (e) { if (e.key === 'Enter') $('plAdd').click(); };
+  $('plPlay').onclick = function () { if (selected) send({ cmd: 'playlist', list: 'https://www.youtube.com/playlist?list=' + selected }); };
+  $('plShuffle').onclick = function () { send({ cmd: 'shuffle' }); };
+
+  drawLists();
+  connect();
+})();
+</script>
+</body>
+</html>
