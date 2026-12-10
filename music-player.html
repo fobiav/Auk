@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Музыка — плеер</title>
+<meta name="robots" content="noindex">
+<style>
+html, body { margin: 0; background: transparent; overflow: hidden; }
+#box > div, #box iframe { position: absolute; left: 0; top: 0; width: 320px; height: 180px; }
+#info { font: 14px/1.5 Georgia, serif; color: #8E9BC4; padding: 16px; }
+</style>
+</head>
+<body>
+<div id="info">Это невидимый плеер для музыкального виджета. Открывать его отдельно не нужно — виджет StreamElements загружает его сам.</div>
+<div id="box"></div>
+<script>
+/* Плеер YouTube / ВК для музыкального виджета Suna Nort.
+   Виджет StreamElements встраивает эту страницу и управляет ею через postMessage. */
+(function () {
+  'use strict';
+  var inFrame = window.parent && window.parent !== window;
+  if (inFrame) document.getElementById('info').style.display = 'none';
+  var players = {}, queue = [], ytReady = false;
+  var box = document.getElementById('box');
+
+  function send(m) { try { window.parent.postMessage(m, '*'); } catch (e) {} }
+  function snap(p) {
+    var s = { state: -1, t: 0, d: 0, data: {}, pl: null };
+    try { s.state = p.getPlayerState(); s.t = p.getCurrentTime() || 0; s.d = p.getDuration() || 0; var d = p.getVideoData() || {}; s.data = { title: d.title, author: d.author, video_id: d.video_id, isLive: d.isLive }; s.pl = p.getPlaylist ? p.getPlaylist() : null; } catch (e) {}
+    return s;
+  }
+
+  function create(name, vars) {
+    if (players[name]) { try { players[name].destroy(); } catch (e) {} }
+    var el = document.createElement('div'); el.id = 'p-' + name + '-' + Date.now(); box.appendChild(el);
+    var pv = { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin };
+    for (var k in vars) if (k !== 'origin') pv[k] = vars[k];
+    var p = new YT.Player(el.id, {
+      width: 320, height: 180, playerVars: pv,
+      events: {
+        onReady: function () { send({ sm: 'ev', name: name, ev: 'ready', s: snap(p) }); },
+        onStateChange: function (e) { send({ sm: 'ev', name: name, ev: 'state', data: e.data, s: snap(p) }); },
+        onError: function (e) { send({ sm: 'ev', name: name, ev: 'error', data: e.data, s: snap(p) }); }
+      }
+    });
+    players[name] = p;
+  }
+
+  function handle(m) {
+    if (m.sm === 'create') create(m.name, m.vars || {});
+    else if (m.sm === 'destroy') { var p = players[m.name]; if (p) { try { p.destroy(); } catch (e) {} delete players[m.name]; } }
+    else if (m.sm === 'call') { var q = players[m.name]; if (q && typeof q[m.fn] === 'function') { try { q[m.fn].apply(q, m.args || []); } catch (e) {} } }
+    else if (m.sm === 'vk') vk(m);
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) return;
+    var m = e.data || {};
+    if (!m.sm) return;
+    if (m.sm === 'vk' || ytReady) handle(m); else queue.push(m);
+  });
+
+  setInterval(function () { for (var n in players) send({ sm: 'snap', name: n, s: snap(players[n]) }); }, 250);
+
+  window.onYouTubeIframeAPIReady = function () {
+    ytReady = true;
+    queue.splice(0).forEach(handle);
+    send({ sm: 'hello' });
+  };
+  var s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+
+  /* --- ВК Видео --- */
+  var vkp = null, vkFrame = null, vkLoaded = false, vkWait = [];
+  function vkApi(cb) {
+    if (window.VK && VK.VideoPlayer) return cb();
+    vkWait.push(cb);
+    if (vkLoaded) return; vkLoaded = true;
+    var sc = document.createElement('script');
+    sc.src = 'https://vk.com/js/api/videoplayer.js';
+    sc.onload = sc.onerror = function () { vkWait.splice(0).forEach(function (f) { f(); }); };
+    document.head.appendChild(sc);
+  }
+  function vkEv(ev) { var d = 0; try { d = vkp && vkp.getDuration(); } catch (e) {} send({ sm: 'vk', ev: ev, dur: d }); }
+  function vk(m) {
+    if (m.op === 'load') {
+      vkApi(function () {
+        if (vkFrame) vkFrame.remove();
+        vkFrame = document.createElement('iframe');
+        vkFrame.allow = 'autoplay; encrypted-media';
+        vkFrame.src = 'https://vk.com/video_ext.php?oid=' + encodeURIComponent(m.oid) + '&id=' + encodeURIComponent(m.vid) + (m.hash ? '&hash=' + encodeURIComponent(m.hash) : '') + '&js_api=1&autoplay=1';
+        box.appendChild(vkFrame);
+        if (!(window.VK && VK.VideoPlayer)) { setTimeout(function () { vkEv('error'); }, 500); return; }
+        var started = false;
+        try {
+          vkp = VK.VideoPlayer(vkFrame);
+          var st = function () { if (started) return; started = true; try { vkp.setVolume(m.vol); } catch (e) {} vkEv('started'); };
+          vkp.on('inited', function () { try { vkp.play(); } catch (e) {} });
+          vkp.on('started', st); vkp.on('resumed', st); vkp.on('timeupdate', st);
+          vkp.on('ended', function () { vkEv('ended'); });
+          vkp.on('error', function () { vkEv('error'); });
+        } catch (e) { vkEv('error'); }
+      });
+    } else if (m.op === 'play') { try { vkp && vkp.play(); } catch (e) {} }
+    else if (m.op === 'pause') { try { vkp && vkp.pause(); } catch (e) {} }
+    else if (m.op === 'volume') { try { vkp && vkp.setVolume(m.v); } catch (e) {} }
+    else if (m.op === 'stop') { try { vkp && vkp.pause(); } catch (e) {} vkp = null; if (vkFrame) { vkFrame.remove(); vkFrame = null; } }
+  }
+})();
+</script>
+</body>
+</html>
