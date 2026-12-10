@@ -36,13 +36,13 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
     return s;
   }
 
-  function create(name, vars) {
+  function create(name, vars, videoId) {
     if (players[name]) { try { players[name].destroy(); } catch (e) {} }
     var el = document.createElement('div'); el.id = 'p-' + name + '-' + Date.now(); box.appendChild(el);
     var pv = { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin };
     for (var k in vars) if (k !== 'origin') pv[k] = vars[k];
     var p = new YT.Player(el.id, {
-      width: 320, height: 180, playerVars: pv,
+      width: 320, height: 180, playerVars: pv, videoId: videoId || 'jNQXAC9IVRw',
       events: {
         onReady: function () { send({ sm: 'ev', name: name, ev: 'ready', s: snap(p) }); },
         onStateChange: function (e) { send({ sm: 'ev', name: name, ev: 'state', data: e.data, s: snap(p) }); },
@@ -53,7 +53,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   }
 
   function handle(m) {
-    if (m.sm === 'create') create(m.name, m.vars || {});
+    if (m.sm === 'create') create(m.name, m.vars || {}, m.videoId);
     else if (m.sm === 'destroy') { var p = players[m.name]; if (p) { try { p.destroy(); } catch (e) {} delete players[m.name]; } }
     else if (m.sm === 'call') { var q = players[m.name]; if (q && typeof q[m.fn] === 'function') { try { q[m.fn].apply(q, m.args || []); } catch (e) {} } }
     else if (m.sm === 'vk') vk(m);
@@ -86,7 +86,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       var el = document.createElement('div'); el.id = 'tp'; box.appendChild(el);
       var pv = { autoplay: 1, playsinline: 1, origin: location.origin };
       if (m) { pv.listType = 'playlist'; pv.list = m[1]; }
-      var tp = new YT.Player('tp', { width: 480, height: 270, videoId: vid ? vid[1] : undefined, playerVars: pv, events: {
+      var tp = new YT.Player('tp', { width: 480, height: 270, videoId: vid ? vid[1] : 'jNQXAC9IVRw', playerVars: pv, events: {
         onReady: function () { ts.textContent = 'Плеер готов ✓ Если звука нет — кликни по видео.'; try { tp.playVideo(); } catch (e) {} },
         onStateChange: function (e) { if (e.data === 1) { var d = tp.getVideoData(); ts.textContent = 'Играет ✓ ' + (d.title || ''); } },
         onError: function (e) { ts.textContent = 'Ошибка YouTube ' + e.data + (e.data === 150 || e.data === 101 ? ' — автор запретил встраивание этого видео' : e.data === 100 ? ' — видео не найдено или приватное' : e.data === 153 || e.data === 152 ? ' — YouTube не принял адрес страницы' : ''); }
