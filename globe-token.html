@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Снежный шар — вход через Twitch</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; min-height: 100vh; background: linear-gradient(155deg, #7E96D4, #B3C8F1); font: 17px/1.5 Georgia, serif; color: #2A2F6E; display: flex; align-items: center; justify-content: center; }
+  .card { width: min(640px, 92vw); background: rgba(255,255,255,.92); border: 2px solid #FFFFFF; outline: 2px solid #545CB4; padding: 28px 32px; box-sizing: border-box; }
+  h1 { margin: 0 0 6px; font-size: 26px; text-transform: uppercase; color: #545CB4; letter-spacing: .02em; }
+  p { margin: 8px 0; }
+  label { display: block; margin-top: 16px; font-weight: 700; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 2px solid #545CB4; background: #FFFFFF; font: 15px/1.4 Consolas, monospace; color: #2A2F6E; }
+  textarea { height: 70px; resize: none; }
+  button { margin-top: 14px; padding: 12px 20px; background: #545CB4; color: #FFFFFF; border: 2px solid #545CB4; font: 700 17px Georgia, serif; cursor: pointer; }
+  button.ghost { background: #FFFFFF; color: #545CB4; }
+  .note { margin-top: 14px; padding: 10px 12px; background: #DCE6FA; border-left: 4px solid #545CB4; font-size: 15px; }
+  .ok { color: #2b7a3d; font-weight: 700; }
+  .err { color: #b3324a; font-weight: 700; }
+  code { background: #DCE6FA; padding: 1px 5px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Снежный шар · вход через Twitch</h1>
+  <p>Эта страница получает пропуск (токен), с которым виджет видит покупки наград за баллы. Токен остаётся только у тебя в браузере, страница никуда его не отправляет.</p>
+
+  <div id="step1">
+    <label for="cid">Client ID твоего приложения Twitch</label>
+    <input id="cid" placeholder="например: abcd1234efgh5678..." autocomplete="off" spellcheck="false">
+    <p style="font-size:15px">Адрес этой страницы (его нужно вписать в приложение Twitch как OAuth Redirect URL):<br><code id="here"></code></p>
+    <button id="go">Войти через Twitch</button>
+  </div>
+
+  <div id="step2" hidden>
+    <p id="who"></p>
+    <label for="tok">Твой токен — скопируй и вставь в настройки виджета</label>
+    <textarea id="tok" readonly></textarea>
+    <button id="copy">Скопировать токен</button>
+    <button id="again" class="ghost">Получить заново</button>
+    <div class="note">Не показывай этот токен на стриме и никому не отправляй. Когда он истечёт, виджет напишет об этом в редакторе StreamElements — просто вернись сюда и нажми «Получить заново».</div>
+  </div>
+
+  <p id="msg"></p>
+</div>
+<script>
+(function () {
+  var here = location.origin + location.pathname;
+  var $ = function (id) { return document.getElementById(id); };
+  $('here').textContent = here;
+  try { $('cid').value = localStorage.getItem('sgClientId') || ''; } catch (e) {}
+
+  function msg(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+
+  $('go').onclick = function () {
+    var cid = $('cid').value.trim();
+    if (!/^[a-z0-9]{20,40}$/i.test(cid)) { msg('Проверь Client ID — это длинная строка из латинских букв и цифр.', 'err'); return; }
+    try { localStorage.setItem('sgClientId', cid); } catch (e) {}
+    var state = Math.random().toString(36).slice(2);
+    try { sessionStorage.setItem('sgState', state); } catch (e) {}
+    location.href = 'https://id.twitch.tv/oauth2/authorize?response_type=token' +
+      '&client_id=' + encodeURIComponent(cid) +
+      '&redirect_uri=' + encodeURIComponent(here) +
+      '&scope=' + encodeURIComponent('channel:read:redemptions') +
+      '&force_verify=true&state=' + state;
+  };
+
+  $('copy').onclick = function () {
+    var t = $('tok'); t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () {
+      msg('Скопировано! Вставь в поле «Токен Twitch» в настройках виджета.', 'ok');
+    }, function () { document.execCommand('copy'); msg('Скопировано!', 'ok'); });
+  };
+  $('again').onclick = function () { $('step2').hidden = true; $('step1').hidden = false; msg(''); };
+
+  var h = new URLSearchParams(location.hash.slice(1));
+  var q = new URLSearchParams(location.search);
+  if (q.get('error')) { msg('Twitch вернул ошибку: ' + (q.get('error_description') || q.get('error')), 'err'); }
+  var token = h.get('access_token');
+  if (token) {
+    var st = null; try { st = sessionStorage.getItem('sgState'); } catch (e) {}
+    history.replaceState(null, '', here);
+    if (st && h.get('state') !== st) { msg('Что-то пошло не так (state не совпал). Попробуй ещё раз.', 'err'); return; }
+    $('step1').hidden = true; $('step2').hidden = false;
+    $('tok').value = token;
+    fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + token } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var days = j.expires_in ? Math.floor(j.expires_in / 86400) : null;
+        $('who').innerHTML = 'Вход выполнен: <b></b>' + (days !== null ? ' · токен действует примерно ' + days + ' дн.' : '');
+        $('who').querySelector('b').textContent = j.login || '';
+      }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
