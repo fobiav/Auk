@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #1E2030; color: #C9D2EA; font: 14px/1.35 'SunaSouthern', Georgia, serif; }
 body { display: flex; flex-direction: column; overflow: hidden; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 .top { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(179,200,241,.12); }
 .brand { font-family: 'SunaDruzhok', Georgia, serif; font-size: 17px; text-transform: uppercase; letter-spacing: .08em; color: #B3C8F1; }
 .conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #8E9BC4; background: none; border: 0; padding: 4px 0; cursor: pointer; }
@@ -68,6 +68,18 @@ select.in { appearance: auto; }
 .hint { font-size: 12px; color: #8E9BC4; }
 .err { color: #E39AAA; }
 [hidden] { display: none !important; }
+.ed { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(179,200,241,.14); }
+.songs { display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto; }
+.song { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: rgba(255,255,255,.03); min-width: 0; }
+.song.cur { box-shadow: inset 2px 0 0 #7E96D4; background: rgba(126,150,212,.12); }
+.song .num { flex: none; width: 26px; font-size: 11px; color: #6E7AA3; font-variant-numeric: tabular-nums; }
+.song .t { flex: 1; min-width: 0; }
+.song .nm { font-size: 13px; color: #DCE6FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song .nm.unk { color: #6E7AA3; }
+.song .bad { font-size: 11px; color: #E39AAA; }
+.song .x { min-height: 24px; width: 24px; padding: 0; flex: none; font-size: 12px; }
+.ed .btn { white-space: normal; line-height: 1.15; text-align: center; }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: #8E9BC4; }
 </style>
 </head>
 <body>
@@ -125,6 +137,20 @@ select.in { appearance: auto; }
       <textarea class="in" id="plText" rows="5" placeholder="вставь сюда ссылки на песни YouTube — каждую с новой строки (их собирает скрипт)" aria-label="Ссылки на песни" style="resize:vertical"></textarea>
       <div class="grid2"><button class="btn" id="plSave" type="button">Сохранить</button><button class="btn ghost" id="plCancel" type="button">Отмена</button></div>
       <div class="hint" id="plHint"></div>
+    </div>
+    <div class="ed" id="ed" hidden>
+      <div class="h"><span id="edHead">Список</span><button class="btn ghost" id="edClose" type="button" style="min-height:26px;padding:0 6px">Готово</button></div>
+      <input class="in" id="edName" aria-label="Название списка" placeholder="название списка">
+      <input class="in" id="edFind" placeholder="поиск по названию" aria-label="Поиск песни">
+      <div class="songs" id="songs"></div>
+      <div class="undo" id="undo" hidden><span id="undoText"></span><button class="btn ghost" id="undoBtn" type="button" style="min-height:24px;padding:0 6px">вернуть</button></div>
+      <div class="grid2">
+        <button class="btn" id="edCheck" type="button">Проверить</button>
+        <button class="btn" id="edBad" type="button" disabled>Убрать нерабочие</button>
+      </div>
+      <div class="hint" id="edMsg"></div>
+      <textarea class="in" id="edAdd" rows="3" placeholder="ссылки на песни, которые добавить — каждую с новой строки" aria-label="Добавить песни" style="resize:vertical"></textarea>
+      <button class="btn" id="edAddBtn" type="button">+ добавить в список</button>
     </div>
   </div>
 
@@ -241,6 +267,8 @@ select.in { appearance: auto; }
     var key = JSON.stringify(st.queue);
     if (!dragging && key !== lastQueueKey) { lastQueueKey = key; drawQueue(); }
     drawLists();
+    if (n && n.vid && n.title && st.playlist && !titles[n.vid]) { titles[n.vid] = n.title; saveTitles(); }
+    if (edKey) drawSongs();
   }
   function tick() {
     if (!st || !st.now) { $('tCur').textContent = '0:00'; $('tDur').textContent = '0:00'; $('tBar').style.width = '0'; return; }
@@ -322,21 +350,27 @@ select.in { appearance: auto; }
       var playing = st && st.playlist === l.key;
       return '<label class="pl' + (l.key === selected ? ' cur' : '') + '"><input type="radio" name="pl" value="' + esc(l.key) + '"' + (l.key === selected ? ' checked' : '') + '>' +
         '<span class="n">' + esc(l.name) + '</span><span class="s">' + l.items.length + (playing ? ' · играет' : '') + '</span>' +
+        '<button class="btn ghost x" type="button" data-edit="' + esc(l.key) + '" aria-label="Открыть список" title="Открыть список" style="min-height:22px;width:22px;padding:0">✎</button>' +
         (playing ? '' : '<button class="btn ghost x" type="button" data-del="' + esc(l.key) + '" aria-label="Удалить список" style="min-height:22px;width:22px;padding:0">✕</button>') + '</label>';
     }).join('');
   }
   $('lists').addEventListener('change', function (e) { if (e.target.name === 'pl') { selected = e.target.value; LS.set('smDockSel', selected); drawLists(); } });
   $('lists').addEventListener('click', function (e) {
+    var eb = e.target.closest('[data-edit]');
+    if (eb) { e.preventDefault(); openEditor(eb.getAttribute('data-edit')); return; }
     var b = e.target.closest('[data-del]'); if (!b) return; e.preventDefault();
     var k = b.getAttribute('data-del'), l = lists.filter(function (x) { return x.key === k; })[0];
     if (l && !confirm('Удалить список «' + l.name + '»?')) return;
-    lists = lists.filter(function (x) { return x.key !== k; }); LS.set('smDockLists', lists); drawLists();
+    lists = lists.filter(function (x) { return x.key !== k; }); LS.set('smDockLists', lists);
+    if (edKey === k) closeEditor();
+    drawLists();
   });
   $('plNew').onclick = function () { $('plForm').hidden = false; $('plNew').hidden = true; $('plName').focus(); };
   $('plCancel').onclick = function () { $('plForm').hidden = true; $('plNew').hidden = false; $('plHint').textContent = ''; };
   $('plText').oninput = function () { var n = idsFrom(this.value).length; $('plHint').textContent = n ? 'Найдено песен: ' + n : ''; };
   $('plSave').onclick = function () {
     var ids = idsFrom($('plText').value);
+    learnTitles($('plText').value);
     if (!ids.length) { $('plHint').textContent = 'Не нашла ни одной ссылки на YouTube'; return; }
     var name = $('plName').value.trim() || ('Список ' + (lists.length + 1));
     var key = 'L' + Date.now().toString(36);
@@ -351,6 +385,144 @@ select.in { appearance: auto; }
   };
   $('plShuffle').onclick = function () { send({ cmd: 'shuffle' }); };
 
+
+  /* --- редактор списка песен --- */
+  var titles = LS.get('smDockTitles', {});      // id -> название
+  var broken = LS.get('smDockBroken', {});      // id -> причина
+  var edKey = '', lastRemoved = null, checking = false;
+  function saveTitles() { LS.set('smDockTitles', titles); LS.set('smDockBroken', broken); }
+  function learnTitles(text) {
+    String(text).split(/\n/).forEach(function (line) {
+      var m = line.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})\S*\s+(.+)$/);
+      if (m && m[2].trim()) titles[m[1]] = m[2].trim();
+    });
+    saveTitles();
+  }
+  function curList() { return lists.filter(function (x) { return x.key === edKey; })[0]; }
+  function saveList(l) {
+    LS.set('smDockLists', lists);
+    if (st && st.playlist === l.key) send({ cmd: 'playlistUpdate', items: l.items, key: l.key });
+    drawLists();
+  }
+  function openEditor(k) {
+    edKey = k; var l = curList(); if (!l) return;
+    $('ed').hidden = false; $('edName').value = l.name; $('edFind').value = ''; $('edMsg').textContent = ''; $('undo').hidden = true; lastRemoved = null;
+    drawSongs(); $('ed').scrollIntoView({ block: 'nearest' });
+  }
+  function closeEditor() { edKey = ''; $('ed').hidden = true; }
+  var lastSongsKey = '';
+  function drawSongs(force) {
+    var l = curList(); if (!l) { closeEditor(); return; }
+    var bad = Object.assign({}, broken, (st && st.bad) || {});
+    var nowId = st && st.now && st.now.vid;
+    var nBad = l.items.filter(function (id) { return bad[id]; }).length;
+    $('edHead').textContent = l.name + ' · ' + l.items.length;
+    $('edBad').disabled = !nBad; $('edBad').textContent = nBad ? 'Убрать нерабочие (' + nBad + ')' : 'Убрать нерабочие';
+    var q = $('edFind').value.trim().toLowerCase();
+    var key = [l.items.length, l.items[0], l.items[l.items.length - 1], q, nowId, nBad, Object.keys(titles).length].join('|');
+    if (!force && key === lastSongsKey) return; lastSongsKey = key;
+    var rows = [];
+    l.items.forEach(function (id, i) {
+      var nm = titles[id];
+      if (q && (nm || id).toLowerCase().indexOf(q) < 0) return;
+      rows.push('<div class="song' + (id === nowId ? ' cur' : '') + '"><span class="num">' + (i + 1) + '</span>' +
+        '<div class="t"><div class="nm' + (nm ? '' : ' unk') + '">' + esc(nm || ('youtu.be/' + id)) + '</div>' + (bad[id] ? '<div class="bad">' + esc(reason(bad[id])) + '</div>' : '') + '</div>' +
+        '<button class="btn ghost x" type="button" data-play="' + id + '" title="Включить сейчас" aria-label="Включить сейчас">▶</button>' +
+        '<button class="btn ghost x" type="button" data-rmsong="' + id + '" title="Убрать из списка" aria-label="Убрать из списка">✕</button></div>');
+    });
+    $('songs').innerHTML = rows.join('') || '<div class="empty">' + (q ? 'ничего не нашлось' : 'список пуст') + '</div>';
+  }
+  function reason(r) {
+    if (r === 'gone') return 'видео удалено или скрыто';
+    if (r === 101 || r === 150 || r === '101' || r === '150') return 'автор запретил встраивание';
+    if (r === 100 || r === '100') return 'видео удалено или скрыто';
+    if (r === 'not_reached') return 'не удалось проверить';
+    return 'не включается (ошибка ' + r + ')';
+  }
+  $('edClose').onclick = closeEditor;
+  $('edFind').oninput = function () { drawSongs(true); };
+  $('edName').onchange = function () { var l = curList(); if (!l) return; l.name = this.value.trim() || l.name; this.value = l.name; LS.set('smDockLists', lists); drawLists(); drawSongs(true); };
+  $('songs').addEventListener('click', function (e) {
+    var l = curList(); if (!l) return;
+    var p = e.target.closest('[data-play]');
+    if (p) {
+      send({ cmd: 'bgPlay', id: p.getAttribute('data-play'), items: l.items, key: l.key });
+      $('edMsg').textContent = st && st.mode === 'req' ? 'Включится сразу после заказов' : '';
+      return;
+    }
+    var r = e.target.closest('[data-rmsong]'); if (!r) return;
+    var id = r.getAttribute('data-rmsong'), i = l.items.indexOf(id); if (i < 0) return;
+    if (l.items.length === 1) { $('edMsg').textContent = 'В списке должна остаться хотя бы одна песня'; return; }
+    l.items.splice(i, 1); lastRemoved = { key: l.key, ids: [id], at: [i] };
+    $('undoText').textContent = 'Убрано: ' + (titles[id] || id); $('undo').hidden = false;
+    saveList(l); drawSongs(true);
+  });
+  $('undoBtn').onclick = function () {
+    var l = curList(); if (!l || !lastRemoved || lastRemoved.key !== l.key) return;
+    lastRemoved.ids.forEach(function (id, n) { if (l.items.indexOf(id) < 0) l.items.splice(Math.min(lastRemoved.at[n], l.items.length), 0, id); });
+    lastRemoved = null; $('undo').hidden = true; saveList(l); drawSongs(true);
+  };
+  $('edBad').onclick = function () {
+    var l = curList(); if (!l) return;
+    var bad = Object.assign({}, broken, (st && st.bad) || {});
+    var ids = [], at = [];
+    l.items.forEach(function (id, i) { if (bad[id]) { ids.push(id); at.push(i); } });
+    if (!ids.length || ids.length >= l.items.length) return;
+    l.items = l.items.filter(function (id) { return !bad[id]; });
+    lastRemoved = { key: l.key, ids: ids, at: at };
+    $('undoText').textContent = 'Убрано нерабочих: ' + ids.length; $('undo').hidden = false;
+    saveList(l); drawSongs(true);
+  };
+  $('edAddBtn').onclick = function () {
+    var l = curList(); if (!l) return;
+    var txt = $('edAdd').value, ids = idsFrom(txt); learnTitles(txt);
+    if (!ids.length) { $('edMsg').textContent = 'Не нашла ни одной ссылки на YouTube'; return; }
+    var added = 0; ids.forEach(function (id) { if (l.items.indexOf(id) < 0) { l.items.push(id); added++; } });
+    $('edAdd').value = '';
+    $('edMsg').textContent = 'Добавлено: ' + added + (ids.length - added ? ', уже были в списке: ' + (ids.length - added) : '');
+    saveList(l); drawSongs(true);
+  };
+  /* узнаём названия и проверяем, живо ли видео */
+  function lookup(id) {
+    var u = encodeURIComponent('https://www.youtube.com/watch?v=' + id);
+    function viaNoembed() {
+      return fetch('https://noembed.com/embed?url=' + u).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.title) return { title: j.title };
+        if (j && j.error) return { gone: true };
+        throw new Error('?');
+      });
+    }
+    return fetch('https://www.youtube.com/oembed?format=json&url=' + u).then(function (r) {
+      if (r.ok) return r.json().then(function (j) { return { title: j.title }; });
+      if (r.status === 401 || r.status === 403) return { noembed: true };
+      if (r.status === 404 || r.status === 400) return { gone: true };
+      throw new Error('?');
+    }).catch(function () { return viaNoembed(); });
+  }
+  $('edCheck').onclick = function () {
+    var l = curList(); if (!l || checking) return;
+    var todo = l.items.slice(), done = 0, bad = 0, fail = 0, total = todo.length;
+    checking = true; $('edCheck').disabled = true;
+    function step() {
+      var id = todo.shift();
+      if (!id) return Promise.resolve();
+      return lookup(id).then(function (res) {
+        if (res.title) { titles[id] = res.title; delete broken[id]; }
+        else if (res.noembed) { broken[id] = 150; bad++; }
+        else if (res.gone) { broken[id] = 'gone'; bad++; }
+      }).catch(function () { fail++; }).then(function () {
+        done++;
+        $('edMsg').textContent = 'Проверяю: ' + done + ' из ' + total;
+        if (done % 10 === 0) { saveTitles(); if (edKey === l.key) drawSongs(true); }
+        return step();
+      });
+    }
+    Promise.all([step(), step(), step(), step()]).then(function () {
+      saveTitles(); checking = false; $('edCheck').disabled = false;
+      $('edMsg').textContent = 'Готово. Не работают: ' + bad + (fail ? '. Не удалось проверить: ' + fail + ' (попробуй ещё раз позже)' : '');
+      if (edKey === l.key) drawSongs(true);
+    });
+  };
 
   /* --- настройки виджета --- */
   var SCHEMA = [

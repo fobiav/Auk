@@ -342,7 +342,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
   var ytCommon = null, bgErrors = 0;
   var PLACEHOLDER = 'jNQXAC9IVRw';
   /* Фоновый плейлист играет песни по одной из списка (встраивание плейлистов YouTube ненадёжно). */
-  var bgOrder = [], bgPos = -1, bgLoaded = false;
+  var bgOrder = [], bgPos = -1, bgLoaded = false, bgForce = null, bgBad = {}, bgCurId = '';
   function bgIds() {
     if (Array.isArray(ui.bgItems) && ui.bgItems.length) return ui.bgItems;
     var out = [], re = /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/g, m, txt = String(fd.playlist || '');
@@ -358,11 +358,15 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
   function bgNext() {
     var ids = bgIds();
     if (!bg || !bgReady || !ids.length) return;
+    if (bgPos < -1) bgPos = -1;
     if (bgOrder.length !== ids.length) bgReshuffle();
     bgPos++;
     if (bgPos >= bgOrder.length) { var lastI = bgOrder[bgOrder.length - 1]; bgReshuffle(); bgPos = 0; if (bgOrder.length > 1 && bgOrder[0] === lastI) { bgOrder[0] = bgOrder[1]; bgOrder[1] = lastI; } }
     bgLoaded = true;
-    try { bg.setVolume(vol(fd.bgVolume, 40)); bg.loadVideoById(ids[bgOrder[bgPos]]); } catch (e) {}
+    var nextId = ids[bgOrder[bgPos]];
+    if (bgForce) { nextId = bgForce; bgForce = null; bgPos--; }
+    bgCurId = nextId;
+    try { bg.setVolume(vol(fd.bgVolume, 40)); bg.loadVideoById(nextId); } catch (e) {}
   }
   function createBg() {
     if (!bgIds().length) { status('yt', 'Фоновый плейлист пуст — добавь список песен в пульте (кнопка «+ список песен»)'); return; }
@@ -384,6 +388,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
         onStateChange: onBgState,
         onError: function (e) {
           bgErrors++;
+          if (bgCurId) { bgBad[bgCurId] = (e && e.data) || 1; }
           status('yt', bgErrors > 5 ? 'Фоновый плейлист: много песен подряд не включаются (ошибка YouTube ' + (e && e.data) + ')' : '');
           if (mode === 'bg' && bgErrors <= 30) bgNext();
         }
@@ -399,7 +404,8 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     if (e.data === 1) { bgErrors = 0; }
     if (e.data === 1 && mode === 'bg') {
       var d = {}; try { d = bg.getVideoData() || {}; } catch (er) {}
-      show({ kind: fd.labelPlaylist || 'плейлист', by: fd.ownerName || 'Suna Nort', title: cleanTitle(d.title, d.author), key: 'bg:' + d.video_id + ':' + bgPos });
+      if (d.video_id) delete bgBad[d.video_id];
+      show({ kind: fd.labelPlaylist || 'плейлист', by: fd.ownerName || 'Suna Nort', title: cleanTitle(d.title, d.author), vid: d.video_id || '', key: 'bg:' + d.video_id + ':' + bgPos });
     }
     if (e.data === 1 && mode !== 'bg') { try { bg.pauseVideo(); } catch (er) {} }
     if (e.data === 0 && mode === 'bg') {
@@ -764,6 +770,25 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
       case 'add': onRequest(String(c.url || ''), fd.ownerName || 'Suna Nort', channelLogin, '', ''); break;
       case 'accepting': setUi('accepting', !!c.value); break;
       case 'playlist': setBgItems(c.items, c.key); break;
+      case 'playlistUpdate':
+        if (String(c.key || '') === String(ui.bgKey || '')) {
+          var upd = (c.items || []).filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
+          if (upd.length) { setUi('bgItems', upd); bgOrder = []; bgPos = -1; }
+        }
+        break;
+      case 'bgPlay':
+        if (!/^[A-Za-z0-9_-]{11}$/.test(String(c.id || ''))) break;
+        if (c.key && String(c.key) !== String(ui.bgKey || '') && Array.isArray(c.items) && c.items.length) {
+          setUi('bgItems', c.items.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); })); setUi('bgKey', String(c.key)); bgOrder = []; bgPos = -1;
+        }
+        bgForce = String(c.id);
+        if (!bg) { createBg(); break; }
+        if (!bgReady) break;
+        if (mode === 'req') break;           // включится сразу после заказов
+        paused = false; bgWaiting = false; mode = 'bg';
+        if (bgOrder.length !== bgIds().length) bgReshuffle();
+        bgNext();
+        break;
       case 'shuffle': bgReshuffle(); if (mode === 'bg') bgNext(); break;
       case 'plate':
         if (c.value) { setUi('showMode', ui._prevShow || 'always'); redrawPlate(); }
@@ -791,13 +816,13 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     return {
       target: 'sunaMusicDock', type: 'state', at: Date.now(),
       mode: mode, paused: paused,
-      now: info ? { title: info.title, kind: info.kind, by: info.by, t: Math.floor(t || 0), d: Math.floor(d || 0) } : null,
+      now: info ? { title: info.title, vid: info.vid || '', kind: info.kind, by: info.by, t: Math.floor(t || 0), d: Math.floor(d || 0) } : null,
       queue: queue.map(function (q) { return { title: q.title || q.id, user: q.user }; }),
       checking: probing.length + (probeItem ? 1 : 0),
       accepting: fd.accepting !== false,
       bgVolume: vol(fd.bgVolume, 40), reqVolume: vol(fd.reqVolume, 60),
       plate: fd.showMode !== 'off', light: !!fd.lightBg, position: fd.position || 'tl', layout: fd.layout || 'row',
-      playlist: ui.bgKey || '', bgCount: bgIds().length, hasBg: !!(bg && bgReady),
+      bad: bgBad, playlist: ui.bgKey || '', bgCount: bgIds().length, hasBg: !!(bg && bgReady),
       diag: Object.keys(statusLines).filter(function (k) { return k !== 'q' && statusLines[k]; }).map(function (k) { return statusLines[k]; })
     };
   }
