@@ -119,7 +119,13 @@ select.in { appearance: auto; }
       <button class="btn" id="plPlay" type="button">▶ Включить</button>
       <button class="btn" id="plShuffle" type="button">⤨ Перемешать</button>
     </div>
-    <div class="row"><input class="in" id="plUrl" placeholder="ссылка на плейлист YouTube" aria-label="Ссылка на плейлист"><button class="btn" id="plAdd" type="button">+ плейлист</button></div>
+    <button class="btn" id="plNew" type="button">+ список песен</button>
+    <div id="plForm" hidden style="display:flex;flex-direction:column;gap:6px">
+      <input class="in" id="plName" placeholder="название, например «Мой плейлист»" aria-label="Название списка">
+      <textarea class="in" id="plText" rows="5" placeholder="вставь сюда ссылки на песни YouTube — каждую с новой строки (их собирает скрипт)" aria-label="Ссылки на песни" style="resize:vertical"></textarea>
+      <div class="grid2"><button class="btn" id="plSave" type="button">Сохранить</button><button class="btn ghost" id="plCancel" type="button">Отмена</button></div>
+      <div class="hint" id="plHint"></div>
+    </div>
   </div>
 
   <div class="sec">
@@ -208,7 +214,7 @@ select.in { appearance: auto; }
     $('diag').innerHTML = dg.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
     var n = st.now;
     $('nowTitle').textContent = n ? n.title : '—';
-    $('nowSub').textContent = n ? (n.kind + ' · ' + n.by) : (st.hasBg ? 'тишина' : 'фоновый плейлист не запущен');
+    $('nowSub').textContent = n ? (n.kind + ' · ' + n.by) : (st.bgCount ? 'тишина' : 'выбери список песен и нажми «Включить»');
     localT = n ? n.t : 0; localD = n ? n.d : 0; localAt = Date.now();
     tick();
     $('disc').classList.toggle('spin', !!n && !st.paused && !cfg.noSpin);
@@ -223,7 +229,6 @@ select.in { appearance: auto; }
     $('qHead').textContent = 'Заказы · ' + st.queue.length + (st.checking ? ' (+' + st.checking + ' на проверке)' : '');
     var key = JSON.stringify(st.queue);
     if (!dragging && key !== lastQueueKey) { lastQueueKey = key; drawQueue(); }
-    if (st.playlist && !lists.some(function (l) { return l.id === st.playlist; })) { addList(st.playlist, 'Мой плейлист'); }
     drawLists();
   }
   function tick() {
@@ -290,39 +295,49 @@ select.in { appearance: auto; }
   $('pos').onchange = function () { send({ cmd: 'position', value: this.value }); };
   $('layout').onchange = function () { send({ cmd: 'layout', value: this.value }); };
 
-  /* --- плейлисты --- */
-  function listId(v) { var m = String(v).match(/[?&]list=([A-Za-z0-9_-]+)/); return m ? m[1] : (/^[A-Za-z0-9_-]{10,}$/.test(v) ? v : ''); }
-  function addList(id, name) {
-    if (lists.some(function (l) { return l.id === id; })) return;
-    lists.push({ id: id, name: name || ('Плейлист ' + (lists.length + 1)) });
-    LS.set('smDockLists', lists);
-    fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/playlist?list=' + id))
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.title) { lists.forEach(function (l) { if (l.id === id && /^(Плейлист \d+|Мой плейлист)$/.test(l.name)) l.name = j.title; }); LS.set('smDockLists', lists); drawLists(); } })
-      .catch(function () {});
+  /* --- плейлисты (списки песен) --- */
+  lists = lists.filter(function (l) { return Array.isArray(l.items); });
+  function idsFrom(text) {
+    var out = [], re = /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/g, m;
+    while ((m = re.exec(text))) if (out.indexOf(m[1]) < 0) out.push(m[1]);
+    String(text).split(/\s+/).forEach(function (w) { if (/^[A-Za-z0-9_-]{11}$/.test(w) && out.indexOf(w) < 0) out.push(w); });
+    return out;
   }
   function drawLists() {
     var box = $('lists');
-    if (!lists.length) { box.innerHTML = '<div class="empty">добавь ссылку на плейлист ниже</div>'; return; }
-    if (!selected || !lists.some(function (l) { return l.id === selected; })) selected = (st && st.playlist) || lists[0].id;
+    if (!lists.length) { box.innerHTML = '<div class="empty">пока нет списков — нажми «+ список песен»</div>'; return; }
+    if (!selected || !lists.some(function (l) { return l.key === selected; })) selected = (st && st.playlist) || lists[0].key;
     box.innerHTML = lists.map(function (l) {
-      var playing = st && st.playlist === l.id;
-      return '<label class="pl' + (l.id === selected ? ' cur' : '') + '"><input type="radio" name="pl" value="' + esc(l.id) + '"' + (l.id === selected ? ' checked' : '') + '>' +
-        '<span class="n">' + esc(l.name) + '</span>' + (playing ? '<span class="s">играет</span>' : '<button class="btn ghost x" type="button" data-del="' + esc(l.id) + '" aria-label="Убрать плейлист" style="min-height:22px;width:22px;padding:0">✕</button>') + '</label>';
+      var playing = st && st.playlist === l.key;
+      return '<label class="pl' + (l.key === selected ? ' cur' : '') + '"><input type="radio" name="pl" value="' + esc(l.key) + '"' + (l.key === selected ? ' checked' : '') + '>' +
+        '<span class="n">' + esc(l.name) + '</span><span class="s">' + l.items.length + (playing ? ' · играет' : '') + '</span>' +
+        (playing ? '' : '<button class="btn ghost x" type="button" data-del="' + esc(l.key) + '" aria-label="Удалить список" style="min-height:22px;width:22px;padding:0">✕</button>') + '</label>';
     }).join('');
   }
   $('lists').addEventListener('change', function (e) { if (e.target.name === 'pl') { selected = e.target.value; LS.set('smDockSel', selected); drawLists(); } });
   $('lists').addEventListener('click', function (e) {
     var b = e.target.closest('[data-del]'); if (!b) return; e.preventDefault();
-    var id = b.getAttribute('data-del'); lists = lists.filter(function (l) { return l.id !== id; }); LS.set('smDockLists', lists); drawLists();
+    var k = b.getAttribute('data-del'), l = lists.filter(function (x) { return x.key === k; })[0];
+    if (l && !confirm('Удалить список «' + l.name + '»?')) return;
+    lists = lists.filter(function (x) { return x.key !== k; }); LS.set('smDockLists', lists); drawLists();
   });
-  $('plAdd').onclick = function () {
-    var id = listId($('plUrl').value.trim());
-    if (!id) { $('plUrl').value = ''; $('plUrl').placeholder = 'нужна ссылка с list=…'; return; }
-    addList(id); selected = id; LS.set('smDockSel', selected); $('plUrl').value = ''; drawLists();
+  $('plNew').onclick = function () { $('plForm').hidden = false; $('plNew').hidden = true; $('plName').focus(); };
+  $('plCancel').onclick = function () { $('plForm').hidden = true; $('plNew').hidden = false; $('plHint').textContent = ''; };
+  $('plText').oninput = function () { var n = idsFrom(this.value).length; $('plHint').textContent = n ? 'Найдено песен: ' + n : ''; };
+  $('plSave').onclick = function () {
+    var ids = idsFrom($('plText').value);
+    if (!ids.length) { $('plHint').textContent = 'Не нашла ни одной ссылки на YouTube'; return; }
+    var name = $('plName').value.trim() || ('Список ' + (lists.length + 1));
+    var key = 'L' + Date.now().toString(36);
+    lists.push({ key: key, name: name, items: ids }); LS.set('smDockLists', lists);
+    selected = key; LS.set('smDockSel', selected);
+    $('plText').value = ''; $('plName').value = ''; $('plHint').textContent = '';
+    $('plForm').hidden = true; $('plNew').hidden = false; drawLists();
   };
-  $('plUrl').onkeydown = function (e) { if (e.key === 'Enter') $('plAdd').click(); };
-  $('plPlay').onclick = function () { if (selected) send({ cmd: 'playlist', list: 'https://www.youtube.com/playlist?list=' + selected }); };
+  $('plPlay').onclick = function () {
+    var l = lists.filter(function (x) { return x.key === selected; })[0];
+    if (l) send({ cmd: 'playlist', items: l.items, key: l.key });
+  };
   $('plShuffle').onclick = function () { send({ cmd: 'shuffle' }); };
 
   drawLists();
