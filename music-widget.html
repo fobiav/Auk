@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Музыка — виджет</title>
+<meta name="robots" content="noindex">
+<style>
+/* Сейчас играет — Suna Nort */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+#sm-root { position: absolute; inset: 0; overflow: hidden; }
+#sm-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: 'SunaSouthern', Georgia, serif; }
+#sm-players { position: fixed; left: 0; top: 0; width: 320px; height: 180px; opacity: 0.001; pointer-events: none; z-index: -1; overflow: hidden; }
+#sm-players > div, #sm-players iframe { position: absolute; left: 0; top: 0; width: 320px; height: 180px; }
+
+#sm-plate { position: absolute; transform-origin: 0 0; opacity: 0; transition: opacity .8s ease; }
+#sm-plate.on { opacity: 1; }
+#sm-plate.swap { opacity: 0; transition: opacity .45s ease; }
+
+.np { display: flex; align-items: center; }
+.np.v-row { flex-direction: row; gap: 16px; }
+.np.v-line { flex-direction: row; gap: 12px; }
+.np.v-center { flex-direction: column; gap: 8px; text-align: center; }
+.np-disc { position: relative; flex: none; }
+.np-disc svg { display: block; width: 100%; height: 100%; animation: npSpin 5s linear infinite; }
+.np-disc.paused svg { animation-play-state: paused; }
+.np-col { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v-row .np-col { padding-left: 10px; align-items: flex-start; }
+.v-line .np-col { padding-left: 8px; align-items: flex-start; }
+.v-center .np-col { align-items: center; }
+.np-bar { position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; background: #F5F8FF; box-shadow: 0 0 6px rgba(255,255,255,.9), 0 0 14px rgba(126,150,212,.8); }
+.v-center .np-bar { display: none; }
+.np-t { color: #F5F8FF; letter-spacing: .05em; padding: 0 12px;
+  text-shadow: 0 0 3px rgba(255,255,255,.95), 0 0 9px rgba(179,200,241,.9), 0 0 18px rgba(126,150,212,.75), 0 1px 2px rgba(42,47,110,.3); }
+.np-sc { font-family: 'SunaHamiltone', cursive; font-variant-ligatures: none; color: #DCE6FA; line-height: 1.1; letter-spacing: 0; }
+.np-clip { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); }
+.np-title { white-space: nowrap; line-height: 1.25; display: inline-block; }
+.np-title.run { animation: npRun var(--dur, 10s) ease-in-out infinite alternate; }
+.np-by { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
+.np-by svg { flex: none; }
+.vc { color: #FFFFFF; filter: drop-shadow(0 0 3px rgba(255,255,255,.9)) drop-shadow(0 0 8px rgba(126,150,212,.8)); }
+
+/* светлый фон */
+.np.safe .np-t { color: #3E4699; text-shadow: 0 0 3px #FFFFFF, 0 0 8px rgba(255,255,255,.95), 0 0 16px rgba(255,255,255,.85), 0 0 26px rgba(220,230,250,.9); }
+.np.safe .np-sc { color: #545CB4; }
+.np.safe .np-bar { background: #8FA6DE; box-shadow: 0 0 6px #FFFFFF, 0 0 14px rgba(255,255,255,.9); }
+.np.safe .vc { color: #7E96D4; filter: drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 8px rgba(255,255,255,.9)); }
+
+#sm-status { position: absolute; left: 20px; bottom: 20px; padding: 10px 14px; background: rgba(42,47,110,.92); color: #FFFFFF;
+  border: 2px solid #FFFFFF; font: 17px/1.45 Arial, sans-serif; display: none; max-width: 900px; }
+#sm-status.on { display: block; }
+
+@keyframes npSpin { to { transform: rotate(360deg); } }
+@keyframes npRun { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0px)); } }
+
+</style>
+</head>
+<body>
+<div id="sm-root">
+  <div id="sm-stage">
+    <div id="sm-plate"></div>
+    <div id="sm-status"></div>
+  </div>
+  <div id="sm-players">
+    <div id="sm-bg"></div>
+    <div id="sm-req"></div>
+    <div id="sm-probe"></div>
+    <div id="sm-vk"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var DEF = {"playlist": "", "shuffle": true, "bgVolume": 40, "reqVolume": 60, "showMode": "always", "showSeconds": 20, "layout": "row", "position": "tl", "plateMargin": 40, "plateScale": 1, "vinyl": "contour", "lightBg": false, "headline": "сейчас играет", "labelRequest": "заказ", "labelPlaylist": "плейлист", "ownerName": "Suna Nort", "fontsUrl": "fonts/", "twitchToken": "", "rewardTitle": "Заказать трек", "maxMinutes": 6, "banWords": "", "chatReplies": true, "msgAccepted": "@{user}, трек «{title}» в очереди, номер {pos} 🎵", "msgNoLink": "@{user}, нужна ссылка на YouTube или ВК Видео — {refund}", "msgTooLong": "@{user}, трек длиннее {max} мин и не подходит — {refund}", "msgBanned": "@{user}, этот трек нельзя заказать — {refund}", "msgNoEmbed": "@{user}, это видео нельзя включить на стриме (ограничение автора или возраста) — {refund}", "msgNotFound": "@{user}, не получилось найти это видео — {refund}", "msgLive": "@{user}, трансляции заказывать нельзя — {refund}", "cmdSkip": "!скип", "cmdPause": "!музыка пауза", "cmdPlay": "!музыка играть", "cmdClear": "!очередь сброс", "cmdAdd": "!трек", "allowMods": false, "msgClosed": "@{user}, заказы сейчас закрыты — {refund}", "msgRemoved": "@{user}, твой заказ убран из очереди — {refund}", "channel": ""};
+  var cfg = {}; try { cfg = JSON.parse(localStorage.getItem('smConfig') || '{}') || {}; } catch (e) {}
+  var fd = {}; for (var k in DEF) fd[k] = (cfg[k] !== undefined ? cfg[k] : DEF[k]);
+  var dock = {}; try { dock = JSON.parse(localStorage.getItem('smDock') || '{}') || {}; } catch (e) {}
+  fd.obsAlways = true;
+  fd.obsPassword = q.get('pass') || dock.pass || '';
+  fd.obsPort = +(q.get('port') || dock.port || 4455);
+  window.__smConfig = fd;
+  window.__smDefaults = DEF;
+  window.__smSaveConfig = function (c) {
+    for (var k in c) if (k in DEF) cfg[k] = c[k];
+    try { localStorage.setItem('smConfig', JSON.stringify(cfg)); } catch (e) {}
+    setTimeout(function () { location.reload(); }, 300);
+  };
+})();
+</script>
+<script>
+/* Сейчас играет — музыкальный виджет StreamElements для Suna Nort
+   Фоновый плейлист YouTube + заказы зрителей за баллы канала (YouTube / ВК Видео). */
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'sunaMusic';
+  var fd = {}, channelLogin = '', isEditor = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------------- состояние ---------------- */
+  var queue = [];          // принятые заказы: {src:'yt'|'vk', id, oid, vid, hash, title, user, login, redemptionId, rewardId, checked}
+  var probing = [];        // ждут проверки (YouTube)
+  var probeBusy = false;
+  var mode = 'idle';       // 'idle' | 'bg' | 'req'
+  var current = null;      // что играет сейчас (для плашки)
+  var bgReady = false, reqReady = false, probeReady = false;
+  var bg = null, req = null, probe = null, vk = null;
+  var bgWaiting = false;   // фон поставлен на паузу в конце трека, ждёт окончания заказов
+  var paused = false;      // пауза командой
+  var statusLines = {};
+  var ui = {};             // настройки, изменённые с пульта
+  var lastInfo = null;
+  var UI_KEYS = ['bgVolume', 'reqVolume', 'showMode', 'lightBg', 'position', 'accepting', 'layout'];
+
+  /* ---------------- хранение ---------------- */
+  function storeGet() {
+    if (window.SE_API && SE_API.store) { try { return SE_API.store.get(STORE_KEY); } catch (e) { return Promise.resolve(null); } }
+    try { return Promise.resolve(JSON.parse(localStorage.getItem(STORE_KEY))); } catch (e) { return Promise.resolve(null); }
+  }
+  var saveT = null;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      var v = { queue: queue.slice(0, 200), at: Date.now(), ui: ui };
+      if (window.SE_API && SE_API.store) { try { SE_API.store.set(STORE_KEY, v); } catch (e) {} }
+      else { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch (e) {} }
+    }, 800);
+  }
+
+  /* ---------------- статус в редакторе ---------------- */
+  function status(key, text) {
+    statusLines[key] = text;
+    var box = $('sm-status');
+    if (!isEditor || fd.showStatus === false) { box.classList.remove('on'); return; }
+    var lines = Object.keys(statusLines).map(function (k) { return statusLines[k]; }).filter(Boolean);
+    box.innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+    box.classList.toggle('on', lines.length > 0);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function showQueueStatus() {
+    status('q', 'Сейчас: ' + (mode === 'req' ? 'заказ' : mode === 'bg' ? 'плейлист' : 'тишина') + (paused ? ' (пауза)' : '') +
+      ' · в очереди: ' + queue.length + (probing.length ? ' · на проверке: ' + probing.length : ''));
+  }
+
+  /* ---------------- ссылки ---------------- */
+  function parseLink(text) {
+    var t = String(text || '').trim();
+    var m;
+    if ((m = t.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/|music\.youtube\.com\/watch\?(?:.*&)?v=)([A-Za-z0-9_-]{11})/))) return { src: 'yt', id: m[1] };
+    if ((m = t.match(/video_ext\.php\?([^\s]+)/))) {
+      var p = new URLSearchParams(m[1]);
+      if (p.get('oid') && p.get('id')) return { src: 'vk', oid: p.get('oid'), vid: p.get('id'), hash: p.get('hash') || '' };
+    }
+    if ((m = t.match(/(?:vk\.com|vk\.ru|vkvideo\.ru|m\.vk\.com)\/[^\s]*?(?:video|clip)(-?\d+)_(\d+)/))) return { src: 'vk', oid: m[1], vid: m[2], hash: '' };
+    return null;
+  }
+
+  function cleanTitle(title, author) {
+    var t = String(title || '').replace(/\s*[\[(【](?:[^\])】]*?(?:official|lyric|lyrics|audio|video|mv|m\/v|клип|премьера|visualizer|hd|4k|live|перевод|текст)[^\])】]*?)[\])】]/gi, '')
+      .replace(/\s*\|.*$/, '').replace(/\s{2,}/g, ' ').trim();
+    var a = String(author || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+    if (!t) t = 'без названия';
+    if (a && !/\s[-–—]\s/.test(t) && t.toLowerCase().indexOf(a.toLowerCase()) < 0) t = t + ' — ' + a;
+    return t;
+  }
+
+  function banned(text) {
+    var words = String(fd.banWords || '').toLowerCase().split(/[,;\n]+/).map(function (w) { return w.trim(); }).filter(Boolean);
+    var low = String(text || '').toLowerCase();
+    for (var i = 0; i < words.length; i++) if (low.indexOf(words[i]) >= 0) return words[i];
+    return null;
+  }
+
+  /* ---------------- Twitch: ответы и баллы ---------------- */
+  var tw = { token: '', clientId: '', userId: '', login: '', canManage: false, canChat: false, ws: null, seen: {}, keepalive: 10, watchdog: null, retry: 0, stopped: false };
+
+  function helix(method, path, body) {
+    return fetch('https://api.twitch.tv/helix/' + path, {
+      method: method,
+      headers: { 'Authorization': 'Bearer ' + tw.token, 'Client-Id': tw.clientId, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function fill(tpl, vars) { return String(tpl || '').replace(/\{(\w+)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ''; }); }
+  function say(tpl, vars) {
+    if (!tpl || !tw.canChat || fd.chatReplies === false) return;
+    var msg = fill(tpl, vars).slice(0, 480);
+    helix('POST', 'chat/messages', { broadcaster_id: tw.userId, sender_id: tw.userId, message: msg }).catch(function () {});
+  }
+  function setRedemption(item, st) {
+    if (!item || !item.redemptionId || !tw.canManage) return Promise.resolve(false);
+    return helix('PATCH', 'channel_points/custom_rewards/redemptions?id=' + encodeURIComponent(item.redemptionId) +
+      '&broadcaster_id=' + tw.userId + '&reward_id=' + encodeURIComponent(item.rewardId), { status: st })
+      .then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  function reject(item, reasonTpl, vars) {
+    var refund = !!item.redemptionId;
+    setRedemption(item, 'CANCELED').then(function (ok) {
+      vars = vars || {};
+      vars.user = item.user; vars.max = fd.maxMinutes || 6;
+      vars.refund = (refund && ok) ? 'баллы возвращены' : (refund ? 'баллы вернёт стример' : '');
+      say(reasonTpl, vars);
+    });
+    status('last', 'Отклонён заказ от ' + item.user + ': ' + fill(reasonTpl, { user: item.user, max: fd.maxMinutes || 6, refund: '', word: (vars && vars.word) || '' }));
+  }
+  function accept(item) {
+    queue.push(item);
+    save();
+    say(fd.msgAccepted, { user: item.user, title: item.title, pos: queue.length });
+    showQueueStatus();
+    maybeStartRequests();
+  }
+
+  /* ---------------- приём заказа ---------------- */
+  function onRequest(input, user, login, redemptionId, rewardId) {
+    var link = parseLink(input);
+    var item = { user: user, login: login, redemptionId: redemptionId || '', rewardId: rewardId || '' };
+    if (fd.accepting === false && redemptionId) { reject(item, fd.msgClosed || '@{user}, заказы сейчас закрыты — {refund}', {}); return; }
+    if (!link) { reject(item, fd.msgNoLink, {}); return; }
+    for (var k in link) item[k] = link[k];
+    if (link.src === 'vk') {
+      item.title = 'видео из ВК';
+      item.checked = false;
+      accept(item);  // проверяется при запуске; баллы списываются, когда видео заиграет
+      return;
+    }
+    probing.push(item);
+    showQueueStatus();
+    nextProbe();
+  }
+
+
+  /* ---------------- плеер на своём сайте (music-player.html) ---------------- */
+  var remote = { frame: null, ready: false, players: {}, vkH: {}, vkDur: 0 };
+  function useRemote() { return /^https:\/\//.test(String(fd.playerUrl || '').trim()); }
+  function rpost(msg) { msg.sm = msg.sm || 'call'; try { remote.frame.contentWindow.postMessage(msg, '*'); } catch (e) {} }
+  function RemotePlayer(elId, opts) {
+    this.name = String(elId).replace(/^sm-/, '');
+    this.opts = opts || {};
+    this.snap = { state: -1, t: 0, d: 0, data: {}, pl: null, at: Date.now() };
+    remote.players[this.name] = this;
+    rpost({ sm: 'create', name: this.name, vars: (opts && opts.playerVars) || {}, videoId: (opts && opts.videoId) || '' });
+  }
+  ['loadVideoById', 'cueVideoById', 'playVideo', 'pauseVideo', 'stopVideo', 'nextVideo', 'playVideoAt', 'setShuffle', 'setVolume', 'mute', 'cuePlaylist'].forEach(function (fn) {
+    RemotePlayer.prototype[fn] = function () {
+      var args = [].slice.call(arguments);
+      if (fn === 'pauseVideo' && this.snap.state === 1) { this.snap.t = this.getCurrentTime(); this.snap.state = 2; this.snap.at = Date.now(); }
+      rpost({ sm: 'call', name: this.name, fn: fn, args: args });
+    };
+  });
+  RemotePlayer.prototype.destroy = function () { rpost({ sm: 'destroy', name: this.name }); delete remote.players[this.name]; };
+  RemotePlayer.prototype.getDuration = function () { return this.snap.d || 0; };
+  RemotePlayer.prototype.getCurrentTime = function () { return (this.snap.t || 0) + (this.snap.state === 1 ? (Date.now() - this.snap.at) / 1000 : 0); };
+  RemotePlayer.prototype.getPlayerState = function () { return this.snap.state; };
+  RemotePlayer.prototype.getVideoData = function () { return this.snap.data || {}; };
+  RemotePlayer.prototype.getPlaylist = function () { return this.snap.pl; };
+  function setupRemote(cb) {
+    var url = String(fd.playerUrl).trim();
+    var f = document.createElement('iframe');
+    f.allow = 'autoplay; encrypted-media';
+    f.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + Date.now();
+    $('sm-players').appendChild(f);
+    remote.frame = f;
+    status('yt', 'Плеер: подключаюсь к music-player.html…');
+    var t = setTimeout(function () { if (!remote.ready) status('yt', 'Плеер music-player.html не отвечает — проверь адрес в настройках виджета'); }, 12000);
+    window.addEventListener('message', function (e) {
+      if (!remote.frame || e.source !== remote.frame.contentWindow) return;
+      var m = e.data || {};
+      if (m.sm === 'hello' && !remote.ready) {
+        remote.ready = true; clearTimeout(t);
+        window.YT = { Player: RemotePlayer };
+        status('yt', '');
+        cb();
+      } else if (m.sm === 'snap' || m.sm === 'ev') {
+        var p = remote.players[m.name];
+        if (!p) return;
+        if (m.s) { p.snap = m.s; p.snap.at = Date.now(); }
+        if (m.sm === 'ev') {
+          var ev = p.opts.events || {};
+          if (m.ev === 'ready' && ev.onReady) ev.onReady({ target: p });
+          if (m.ev === 'state' && ev.onStateChange) ev.onStateChange({ data: m.data, target: p });
+          if (m.ev === 'error' && ev.onError) ev.onError({ data: m.data, target: p });
+        }
+      } else if (m.sm === 'vk') {
+        if (m.dur) remote.vkDur = m.dur;
+        var h = remote.vkH[m.ev]; if (h) h.forEach(function (fn) { try { fn(); } catch (er) {} });
+      }
+    });
+  }
+  function remoteVk() {
+    remote.vkH = {}; remote.vkDur = 0;
+    return {
+      on: function (ev, fn) { (remote.vkH[ev] = remote.vkH[ev] || []).push(fn); },
+      play: function () { rpost({ sm: 'vk', op: 'play' }); },
+      pause: function () { rpost({ sm: 'vk', op: 'pause' }); },
+      setVolume: function (v) { rpost({ sm: 'vk', op: 'volume', v: v }); },
+      getDuration: function () { return remote.vkDur; }
+    };
+  }
+
+  /* ---------------- YouTube ---------------- */
+  function loadYT() {
+    if (useRemote()) { setupRemote(initPlayers); return; }
+    if (window.YT && window.YT.Player) { initPlayers(); return; }
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (prev) try { prev(); } catch (e) {} initPlayers(); };
+    var s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = function () { status('yt', 'Не удалось загрузить плеер YouTube'); };
+    document.head.appendChild(s);
+  }
+  function playlistId() {
+    var v = String(fd.playlist || '').trim();
+    var m = v.match(/[?&]list=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : (/^[A-Za-z0-9_-]{10,}$/.test(v) ? v : '');
+  }
+  function vol(x, d) { x = +x; return isNaN(x) ? d : Math.max(0, Math.min(100, Math.round(x))); }
+
+  function initPlayers() {
+    var common = { width: 320, height: 180, playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 } };
+    if (/^https?:/.test(location.origin)) common.playerVars.origin = location.origin;
+    // YouTube не запускает пустой плеер без видео — даём каждому стартовое видео (оно не играет само)
+    common.videoId = PLACEHOLDER;
+    ytCommon = common;
+    createBg();
+    req = new YT.Player('sm-req', Object.assign({}, common, {
+      events: {
+        onReady: function () { reqReady = true; req.setVolume(vol(fd.reqVolume, 60)); maybeStartRequests(); },
+        onStateChange: onReqState,
+        onError: function () { if (mode === 'req' && current && current.src === 'yt') finishRequest(); }
+      }
+    }));
+    probe = new YT.Player('sm-probe', Object.assign({}, common, {
+      events: {
+        onReady: function () { probeReady = true; probe.mute(); nextProbe(); },
+        onStateChange: onProbeState,
+        onError: function (e) { onProbeError(e && e.data); }
+      }
+    }));
+  }
+
+  var ytCommon = null, bgErrors = 0;
+  var PLACEHOLDER = 'jNQXAC9IVRw';
+  /* Фоновый плейлист играет песни по одной из списка (встраивание плейлистов YouTube ненадёжно). */
+  var bgOrder = [], bgPos = -1, bgLoaded = false;
+  function bgIds() {
+    if (Array.isArray(ui.bgItems) && ui.bgItems.length) return ui.bgItems;
+    var out = [], re = /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/g, m, txt = String(fd.playlist || '');
+    while ((m = re.exec(txt))) if (out.indexOf(m[1]) < 0) out.push(m[1]);
+    return out;
+  }
+  function bgReshuffle() {
+    var n = bgIds().length;
+    bgOrder = []; for (var i = 0; i < n; i++) bgOrder.push(i);
+    if (fd.shuffle !== false) for (var j = n - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = bgOrder[j]; bgOrder[j] = bgOrder[k]; bgOrder[k] = t; }
+    bgPos = -1;
+  }
+  function bgNext() {
+    var ids = bgIds();
+    if (!bg || !bgReady || !ids.length) return;
+    if (bgOrder.length !== ids.length) bgReshuffle();
+    bgPos++;
+    if (bgPos >= bgOrder.length) { var lastI = bgOrder[bgOrder.length - 1]; bgReshuffle(); bgPos = 0; if (bgOrder.length > 1 && bgOrder[0] === lastI) { bgOrder[0] = bgOrder[1]; bgOrder[1] = lastI; } }
+    bgLoaded = true;
+    try { bg.setVolume(vol(fd.bgVolume, 40)); bg.loadVideoById(ids[bgOrder[bgPos]]); } catch (e) {}
+  }
+  function createBg() {
+    if (!bgIds().length) { status('yt', 'Фоновый плейлист пуст — добавь список песен в пульте (кнопка «+ список песен»)'); return; }
+    if (!window.YT || !YT.Player || !ytCommon) return;
+    if (bg) { pushState(); return; }
+    bgErrors = 0;
+    status('yt', 'Фоновый плеер: загружаю…');
+    bg = new YT.Player('sm-bg', Object.assign({}, ytCommon, {
+      videoId: bgIds()[0] || PLACEHOLDER,
+      events: {
+        onReady: function () {
+          bgReady = true;
+          status('yt', '');
+          bg.setVolume(vol(fd.bgVolume, 40));
+          bgReshuffle();
+          if (!queue.length && !paused && mode !== 'req') { mode = 'bg'; bgNext(); }
+          showQueueStatus(); pushState();
+        },
+        onStateChange: onBgState,
+        onError: function (e) {
+          bgErrors++;
+          status('yt', bgErrors > 5 ? 'Фоновый плейлист: много песен подряд не включаются (ошибка YouTube ' + (e && e.data) + ')' : '');
+          if (mode === 'bg' && bgErrors <= 30) bgNext();
+        }
+      }
+    }));
+  }
+  function startBg() {
+    if (!bg || !bgReady) { mode = 'idle'; return; }
+    mode = 'bg';
+    if (!bgLoaded) bgNext(); else { try { bg.playVideo(); } catch (e) {} }
+  }
+  function onBgState(e) {
+    if (e.data === 1) { bgErrors = 0; }
+    if (e.data === 1 && mode === 'bg') {
+      var d = {}; try { d = bg.getVideoData() || {}; } catch (er) {}
+      show({ kind: fd.labelPlaylist || 'плейлист', by: fd.ownerName || 'Suna Nort', title: cleanTitle(d.title, d.author), key: 'bg:' + d.video_id + ':' + bgPos });
+    }
+    if (e.data === 1 && mode !== 'bg') { try { bg.pauseVideo(); } catch (er) {} }
+    if (e.data === 0 && mode === 'bg') {
+      if (queue.length) { bgWaiting = true; mode = 'idle'; maybeStartRequests(); }
+      else bgNext();
+    }
+  }
+
+  // Следим за концом фонового трека: если есть заказы — ставим фон на паузу перед переходом на следующий.
+  setInterval(function () {
+    if (paused) return;
+    if (mode === 'bg' && bg && bgReady && queue.length) {
+      try {
+        var dur = bg.getDuration(), t = bg.getCurrentTime();
+        if (dur > 0 && dur - t < 0.8 && bg.getPlayerState() === 1) {
+          bg.pauseVideo();
+          bgWaiting = true;
+          mode = 'idle';
+          maybeStartRequests();
+        }
+      } catch (e) {}
+    }
+    if (mode === 'idle' && !queue.length && bg && bgReady && !current) resumeBg();
+  }, 250);
+
+  function resumeBg() {
+    if (!bg || !bgReady || paused) { mode = 'idle'; return; }
+    mode = 'bg';
+    try {
+      if (bgWaiting || !bgLoaded) { bgWaiting = false; bgNext(); }
+      else bg.playVideo();
+    } catch (e) {}
+  }
+
+  function maybeStartRequests() {
+    if (paused || mode === 'req' || mode === 'bg') return;
+    if (!queue.length) { current = null; if (bg) resumeBg(); return; }
+    playRequest(queue.shift());
+    save();
+    showQueueStatus();
+  }
+
+  var reqWatch = null;
+  function playRequest(item) {
+    mode = 'req';
+    current = item;
+    clearTimeout(reqWatch);
+    if (item.src === 'yt') {
+      if (!reqReady) { queue.unshift(item); mode = 'idle'; current = null; return; }
+      req.setVolume(vol(fd.reqVolume, 60));
+      req.loadVideoById(item.id);
+      reqWatch = setTimeout(function () { if (current === item && mode === 'req') finishRequest(); }, 20000);
+    } else {
+      playVK(item);
+    }
+  }
+  function onReqState(e) {
+    if (mode !== 'req' || !current || current.src !== 'yt') return;
+    if (e.data === 1) {
+      clearTimeout(reqWatch);
+      if (!current.fulfilled) { current.fulfilled = true; setRedemption(current, 'FULFILLED'); }
+      show({ kind: fd.labelRequest || 'заказ', by: current.user, title: current.title, key: 'req:' + current.id + ':' + current.redemptionId });
+    }
+    if (e.data === 0) finishRequest();
+  }
+  function finishRequest() {
+    clearTimeout(reqWatch);
+    try { if (req && reqReady) req.stopVideo(); } catch (e) {}
+    stopVK();
+    current = null;
+    mode = 'idle';
+    showQueueStatus();
+    if (queue.length) maybeStartRequests();
+    else if (bg && bgReady) resumeBg();
+    else hidePlate();
+  }
+
+  /* --- проверка YouTube-заказа --- */
+  var probeItem = null, probeTimer = null;
+  function nextProbe() {
+    if (probeBusy || !probeReady || !probing.length) return;
+    probeBusy = true;
+    probeItem = probing.shift();
+    try { probe.mute(); probe.loadVideoById(probeItem.id); } catch (e) { onProbeError(0); return; }
+    probeTimer = setTimeout(function () { onProbeError('timeout'); }, 15000);
+  }
+  function probeDone() {
+    clearTimeout(probeTimer);
+    try { probe.stopVideo(); } catch (e) {}
+    probeItem = null; probeBusy = false;
+    showQueueStatus();
+    setTimeout(nextProbe, 300);
+  }
+  function onProbeState(e) {
+    if (!probeItem || e.data !== 1) return;
+    var item = probeItem;
+    var dur = 0, d = {};
+    try { dur = probe.getDuration(); d = probe.getVideoData() || {}; } catch (er) {}
+    if (!dur) { setTimeout(function () { if (probeItem === item) onProbeState({ data: 1 }); }, 500); return; }
+    item.title = cleanTitle(d.title, d.author);
+    var max = (+fd.maxMinutes || 6) * 60;
+    var word;
+    if (d.isLive || dur < 1) reject(item, fd.msgLive, {});
+    else if (dur > max + 2) reject(item, fd.msgTooLong, {});
+    else if ((word = banned((d.title || '') + ' ' + (d.author || '')))) reject(item, fd.msgBanned, { word: word });
+    else accept(item);
+    probeDone();
+  }
+  function onProbeError(code) {
+    if (!probeItem) return;
+    var item = probeItem;
+    if (code === 100 || code === 2) reject(item, fd.msgNotFound, {});
+    else if (code === 'timeout') reject(item, fd.msgNotFound, {});
+    else reject(item, fd.msgNoEmbed, {});
+    probeDone();
+  }
+
+  /* ---------------- ВК Видео ---------------- */
+  var vkScript = null, vkPlayer = null;
+  function loadVkApi(cb) {
+    if (window.VK && window.VK.VideoPlayer) return cb();
+    if (vkScript) { vkScript.addEventListener('load', cb); return; }
+    vkScript = document.createElement('script');
+    vkScript.src = 'https://vk.com/js/api/videoplayer.js';
+    vkScript.onload = cb;
+    vkScript.onerror = function () { cb(); };
+    document.head.appendChild(vkScript);
+  }
+  function playVK(item) {
+    if (remote.ready) {
+      var started0 = false;
+      vkPlayer = remoteVk();
+      rpost({ sm: 'vk', op: 'load', oid: item.oid, vid: item.vid, hash: item.hash || '', vol: vol(fd.reqVolume, 60) / 100 });
+      reqWatch = setTimeout(function () { if (!started0 && current === item) { reject(item, fd.msgNoEmbed, {}); finishRequest(); } }, 15000);
+      var onStart0 = function () {
+        if (started0 || current !== item) return;
+        var dur = remote.vkDur, max = (+fd.maxMinutes || 6) * 60;
+        started0 = true; clearTimeout(reqWatch);
+        if (dur && dur > max + 2) { reject(item, fd.msgTooLong, {}); finishRequest(); return; }
+        setRedemption(item, 'FULFILLED');
+        show({ kind: fd.labelRequest || 'заказ', by: item.user, title: item.title, key: 'vk:' + item.oid + '_' + item.vid });
+      };
+      vkPlayer.on('started', onStart0);
+      vkPlayer.on('ended', function () { if (current === item) finishRequest(); });
+      vkPlayer.on('error', function () { if (current === item && !started0) { clearTimeout(reqWatch); reject(item, fd.msgNoEmbed, {}); finishRequest(); } });
+      return;
+    }
+    loadVkApi(function () {
+      if (current !== item) return;
+      var box = $('sm-vk');
+      box.innerHTML = '';
+      var f = document.createElement('iframe');
+      f.allow = 'autoplay; encrypted-media';
+      f.src = 'https://vk.com/video_ext.php?oid=' + encodeURIComponent(item.oid) + '&id=' + encodeURIComponent(item.vid) +
+        (item.hash ? '&hash=' + encodeURIComponent(item.hash) : '') + '&js_api=1&autoplay=1';
+      box.appendChild(f);
+      var started = false;
+      reqWatch = setTimeout(function () { if (!started && current === item) { reject(item, fd.msgNoEmbed, {}); finishRequest(); } }, 15000);
+      if (!(window.VK && VK.VideoPlayer)) return;
+      try {
+        vkPlayer = VK.VideoPlayer(f);
+        var onStart = function () {
+          if (started || current !== item) return;
+          var dur = 0; try { dur = vkPlayer.getDuration(); } catch (e) {}
+          var max = (+fd.maxMinutes || 6) * 60;
+          if (dur && dur > max + 2) { started = true; clearTimeout(reqWatch); reject(item, fd.msgTooLong, {}); finishRequest(); return; }
+          started = true;
+          clearTimeout(reqWatch);
+          try { vkPlayer.setVolume(vol(fd.reqVolume, 60) / 100); } catch (e) {}
+          setRedemption(item, 'FULFILLED');
+          show({ kind: fd.labelRequest || 'заказ', by: item.user, title: item.title, key: 'vk:' + item.oid + '_' + item.vid });
+        };
+        vkPlayer.on('inited', function () { try { vkPlayer.play(); } catch (e) {} });
+        vkPlayer.on('started', onStart);
+        vkPlayer.on('resumed', onStart);
+        vkPlayer.on('timeupdate', onStart);
+        vkPlayer.on('ended', function () { if (current === item) finishRequest(); });
+        vkPlayer.on('error', function () { if (current === item && !started) { clearTimeout(reqWatch); reject(item, fd.msgNoEmbed, {}); finishRequest(); } });
+      } catch (e) {}
+    });
+  }
+  function stopVK() {
+    if (remote.ready) rpost({ sm: 'vk', op: 'stop' });
+    try { if (vkPlayer) vkPlayer.pause(); } catch (e) {}
+    vkPlayer = null;
+    var box = $('sm-vk'); if (box) box.innerHTML = '';
+  }
+
+  /* ---------------- плашка ---------------- */
+  var plateTimer = null, lastKey = '';
+  var STAR = 'M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z';
+  function discSvg(contour) {
+    if (contour) return '<svg class="vc" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<circle cx="50" cy="50" r="47" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="2"/>' +
+      '<circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="0.9"/>' +
+      '<circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.9" stroke-dasharray="3 3"/>' +
+      '<circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="0.9"/>' +
+      '<path d="M21 31A35 35 0 0 1 42 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="50" r="17" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="1.5"/>' +
+      '<path d="M50 39C51 46 54 49 61 50C54 51 51 54 50 61C49 54 46 51 39 50C46 49 49 46 50 39Z" fill="currentColor"/></svg>';
+    return '<svg viewBox="0 0 100 100" aria-hidden="true" style="filter:drop-shadow(0 3px 8px rgba(42,47,110,.35))">' +
+      '<circle cx="50" cy="50" r="48" fill="#F5F8FD" stroke="#7E96D4" stroke-width="1.5"/>' +
+      '<circle cx="50" cy="50" r="42" fill="none" stroke="#B3C8F1" stroke-width="0.9"/><circle cx="50" cy="50" r="37" fill="none" stroke="#DCE6FA" stroke-width="0.9"/>' +
+      '<circle cx="50" cy="50" r="32" fill="none" stroke="#B3C8F1" stroke-width="0.9"/><circle cx="50" cy="50" r="27" fill="none" stroke="#DCE6FA" stroke-width="0.9"/>' +
+      '<path d="M22 30A34 34 0 0 1 44 17" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="50" r="18" fill="#545CB4"/><circle cx="50" cy="50" r="15" fill="none" stroke="#B3C8F1" stroke-width="1" stroke-dasharray="2 2"/>' +
+      '<path d="M50 38C51 46 54 49 62 50C54 51 51 54 50 62C49 54 46 51 38 50C46 49 49 46 50 38Z" fill="#FFFFFF"/><circle cx="50" cy="50" r="2" fill="#545CB4"/></svg>';
+  }
+  var LAYOUT = {
+    row: { cls: 'v-row', disc: 104, textW: 300, sc: 36, title: 25, by: 17 },
+    line: { cls: 'v-line', disc: 64, textW: 330, sc: 28, title: 21, by: 15 },
+    center: { cls: 'v-center', disc: 92, textW: 380, sc: 34, title: 24, by: 16 }
+  };
+  function plateHtml(info) {
+    var L = LAYOUT[fd.layout] || LAYOUT.row;
+    var contour = fd.vinyl !== 'solid';
+    return '<div class="np ' + L.cls + (fd.lightBg ? ' safe' : '') + '">' +
+      '<div class="np-disc" style="width:' + L.disc + 'px;height:' + L.disc + 'px">' + discSvg(contour) + '</div>' +
+      '<div class="np-col" style="max-width:' + L.textW + 'px">' + (L.cls !== 'v-center' ? '<div class="np-bar"></div>' : '') +
+      '<div class="np-t np-sc" style="font-size:' + L.sc + 'px">' + esc(fd.headline || 'сейчас играет') + '</div>' +
+      '<div class="np-clip" style="max-width:' + L.textW + 'px"><div class="np-t np-title" style="font-size:' + L.title + 'px">' + esc(info.title) + '</div></div>' +
+      '<div class="np-t np-by" style="font-size:' + L.by + 'px"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="' + STAR + '" fill="#FFE8A3"/></svg><span>' + esc(info.kind) + ': ' + esc(info.by) + '</span></div>' +
+      '</div></div>';
+  }
+  function placePlate() {
+    var p = $('sm-plate');
+    var s = +fd.plateScale || 1;
+    var m = +fd.plateMargin; if (isNaN(m)) m = 40;
+    var w = p.offsetWidth * s, h = p.offsetHeight * s;
+    var pos = fd.position || 'tl';
+    var x = pos.indexOf('l') === 1 ? m : pos.indexOf('r') === 1 ? 1920 - m - w : (1920 - w) / 2;
+    var y = pos.charAt(0) === 't' ? m : 1080 - m - h;
+    p.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(' + s + ')';
+  }
+  function fitTitle() {
+    var t = document.querySelector('#sm-plate .np-title');
+    var c = document.querySelector('#sm-plate .np-clip');
+    if (!t || !c) return;
+    var over = t.scrollWidth - c.clientWidth;
+    if (over > 4) {
+      t.style.setProperty('--shift', (-over - 4) + 'px');
+      t.style.setProperty('--dur', Math.max(6, over / 25) + 's');
+      t.classList.add('run');
+    }
+  }
+  function show(info) {
+    lastInfo = info;
+    if (info.key === lastKey) return;
+    lastKey = info.key;
+    var p = $('sm-plate');
+    clearTimeout(plateTimer);
+    if (fd.showMode === 'off') { p.classList.remove('on'); p.innerHTML = ''; return; }
+    var wasOn = p.classList.contains('on');
+    var draw = function () {
+      p.innerHTML = plateHtml(info);
+      p.classList.remove('swap');
+      placePlate();
+      fitTitle();
+      setDiscPaused(paused);
+      void p.offsetWidth;
+      p.classList.add('on');
+      if (fd.showMode === 'seconds') {
+        var sec = +fd.showSeconds || 20;
+        plateTimer = setTimeout(function () { p.classList.remove('on'); }, sec * 1000);
+      }
+    };
+    if (wasOn) { p.classList.add('swap'); setTimeout(draw, 450); } else draw();
+  }
+  function hidePlate() { lastKey = ''; var p = $('sm-plate'); p.classList.remove('on'); }
+  function setDiscPaused(v) { var d = document.querySelector('#sm-plate .np-disc'); if (d) d.classList.toggle('paused', v); }
+
+  /* ---------------- команды в чате ---------------- */
+  function cmdIs(text, cmd) { return cmd && text === String(cmd).trim().toLowerCase(); }
+  function onChat(data) {
+    if (!data) return;
+    var raw = String(data.text || '').trim();
+    var text = raw.toLowerCase();
+    var login = String(data.nick || '').toLowerCase();
+    var name = data.displayName || data.nick || login;
+    var badges = (data.badges || []).map(function (b) { return String(b.type || b).toLowerCase(); });
+    var tb = data.tags && data.tags.badges ? String(data.tags.badges) : '';
+    var isOwner = badges.indexOf('broadcaster') >= 0 || /broadcaster\//.test(tb) || (channelLogin && login === channelLogin);
+    var isMod = isOwner || badges.indexOf('moderator') >= 0 || /moderator\//.test(tb);
+    if (!(isOwner || (fd.allowMods && isMod))) return;
+    if (cmdIs(text, fd.cmdSkip)) { skip(); return; }
+    if (cmdIs(text, fd.cmdPause)) { pauseAll(); return; }
+    if (cmdIs(text, fd.cmdPlay)) { playAll(); return; }
+    if (cmdIs(text, fd.cmdClear)) { clearQueue(); return; }
+    var add = String(fd.cmdAdd || '').trim().toLowerCase();
+    if (add && text.indexOf(add + ' ') === 0) { onRequest(raw.slice(add.length + 1), name, login, '', ''); }
+  }
+  function skip() {
+    if (mode === 'req') finishRequest();
+    else if (mode === 'bg' && bg) {
+      if (queue.length) { try { bg.pauseVideo(); } catch (e) {} bgWaiting = true; mode = 'idle'; maybeStartRequests(); }
+      else bgNext();
+    }
+  }
+  function pauseAll() {
+    paused = true;
+    try { if (bg) bg.pauseVideo(); } catch (e) {}
+    try { if (req) req.pauseVideo(); } catch (e) {}
+    try { if (vkPlayer) vkPlayer.pause(); } catch (e) {}
+    setDiscPaused(true); showQueueStatus();
+  }
+  function playAll() {
+    if (!paused) return;
+    paused = false;
+    setDiscPaused(false);
+    if (mode === 'req') {
+      try { if (current && current.src === 'yt') req.playVideo(); else if (vkPlayer) vkPlayer.play(); } catch (e) {}
+    } else if (mode === 'bg') { try { bg.playVideo(); } catch (e) {} }
+    else maybeStartRequests();
+    showQueueStatus();
+  }
+
+
+  /* ---------------- управление с пульта ---------------- */
+  function clearQueue() {
+    var items = queue.slice(); queue = []; save();
+    items.forEach(function (it) { if (it.redemptionId) reject(it, fd.msgRemoved || '@{user}, заказ убран из очереди — {refund}', {}); });
+    pushState(); showQueueStatus();
+  }
+  function setUi(k, v) { ui[k] = v; fd[k] = v; save(); }
+  function redrawPlate() {
+    if (!lastInfo) return;
+    var info = lastInfo; lastKey = '';
+    var p = $('sm-plate'); p.classList.remove('on');
+    show(info);
+  }
+  function setBgItems(items, key) {
+    var ids = (items || []).filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
+    if (!ids.length) return;
+    setUi('bgItems', ids); setUi('bgKey', String(key || ''));
+    bgOrder = []; bgPos = -1;
+    if (!bg) { createBg(); return; }
+    if (!bgReady) return;
+    bgReshuffle();
+    bgWaiting = false;
+    if (mode === 'req' || paused) { bgLoaded = false; return; }
+    mode = 'bg'; bgNext();
+  }
+  function handleDock(c) {
+    if (!c || !c.cmd) return;
+    switch (c.cmd) {
+      case 'skip': skip(); break;
+      case 'pause': pauseAll(); break;
+      case 'play': playAll(); break;
+      case 'volume':
+        if (c.which === 'bg') { setUi('bgVolume', vol(c.value, 40)); try { bg && bg.setVolume(fd.bgVolume); } catch (e) {} }
+        else { setUi('reqVolume', vol(c.value, 60)); try { req && req.setVolume(fd.reqVolume); } catch (e) {} try { vkPlayer && vkPlayer.setVolume(fd.reqVolume / 100); } catch (e) {} }
+        break;
+      case 'remove':
+        var it = queue.splice(+c.index, 1)[0];
+        if (it) { save(); if (it.redemptionId) reject(it, fd.msgRemoved || '@{user}, заказ убран из очереди — {refund}', {}); }
+        break;
+      case 'move':
+        var f = +c.from, t = +c.to;
+        if (f >= 0 && f < queue.length && t >= 0 && t < queue.length && f !== t) { var x = queue.splice(f, 1)[0]; queue.splice(t, 0, x); save(); }
+        break;
+      case 'clear': clearQueue(); break;
+      case 'add': onRequest(String(c.url || ''), fd.ownerName || 'Suna Nort', channelLogin, '', ''); break;
+      case 'accepting': setUi('accepting', !!c.value); break;
+      case 'playlist': setBgItems(c.items, c.key); break;
+      case 'shuffle': bgReshuffle(); if (mode === 'bg') bgNext(); break;
+      case 'plate':
+        if (c.value) { setUi('showMode', ui._prevShow || 'always'); redrawPlate(); }
+        else { if (fd.showMode !== 'off') ui._prevShow = fd.showMode; setUi('showMode', 'off'); hidePlate(); $('sm-plate').innerHTML = ''; }
+        break;
+      case 'light': setUi('lightBg', !!c.value); redrawPlate(); break;
+      case 'position': setUi('position', String(c.value || 'tl')); placePlate(); break;
+      case 'layout': setUi('layout', String(c.value || 'row')); redrawPlate(); break;
+      case 'state': break;
+      case 'getConfig': pushConfig(); return;
+      case 'config':
+        if (c.cfg && typeof c.cfg === 'object' && window.__smSaveConfig) { window.__smSaveConfig(c.cfg); return; }
+        break;
+    }
+    showQueueStatus();
+    pushState();
+  }
+  function stateObj() {
+    var t = 0, d = 0;
+    try {
+      if (mode === 'bg' && bg) { t = bg.getCurrentTime(); d = bg.getDuration(); }
+      else if (mode === 'req' && current && current.src === 'yt' && req) { t = req.getCurrentTime(); d = req.getDuration(); }
+    } catch (e) {}
+    var info = (mode === 'bg' || mode === 'req') ? lastInfo : null;
+    return {
+      target: 'sunaMusicDock', type: 'state', at: Date.now(),
+      mode: mode, paused: paused,
+      now: info ? { title: info.title, kind: info.kind, by: info.by, t: Math.floor(t || 0), d: Math.floor(d || 0) } : null,
+      queue: queue.map(function (q) { return { title: q.title || q.id, user: q.user }; }),
+      checking: probing.length + (probeItem ? 1 : 0),
+      accepting: fd.accepting !== false,
+      bgVolume: vol(fd.bgVolume, 40), reqVolume: vol(fd.reqVolume, 60),
+      plate: fd.showMode !== 'off', light: !!fd.lightBg, position: fd.position || 'tl', layout: fd.layout || 'row',
+      playlist: ui.bgKey || '', bgCount: bgIds().length, hasBg: !!(bg && bgReady),
+      diag: Object.keys(statusLines).filter(function (k) { return k !== 'q' && statusLines[k]; }).map(function (k) { return statusLines[k]; })
+    };
+  }
+
+  /* --- OBS WebSocket (только внутри OBS) --- */
+  var obs = { ws: null, ok: false, id: 0, retry: 0 };
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function sha(str) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(b64); }
+  function obsConnect() {
+    var port = +fd.obsPort || 4455;
+    var ws;
+    try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { return obsRetry(); }
+    obs.ws = ws;
+    ws.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.op === 0) {
+        var ident = { rpcVersion: 1, eventSubscriptions: 1 };
+        var a = m.d && m.d.authentication;
+        if (a) {
+          if (!fd.obsPassword) { status('obs', 'Пульт: в OBS задан пароль WebSocket — впиши его в настройки виджета'); return; }
+          sha(fd.obsPassword + a.salt).then(function (secret) { return sha(secret + a.challenge); })
+            .then(function (auth) { ident.authentication = auth; ws.send(JSON.stringify({ op: 1, d: ident })); });
+        } else ws.send(JSON.stringify({ op: 1, d: ident }));
+      } else if (m.op === 2) {
+        obs.ok = true; obs.retry = 0;
+        status('obs', 'Пульт: связь с OBS есть ✓');
+        pushState();
+      } else if (m.op === 5 && m.d && m.d.eventType === 'CustomEvent') {
+        var data = m.d.eventData || {};
+        if (data.target === 'sunaMusicWidget') handleDock(data);
+      }
+    };
+    ws.onclose = function (e) {
+      obs.ok = false;
+      if (e && e.code === 4009) { status('obs', 'Пульт: неверный пароль OBS WebSocket'); return; }
+      obsRetry();
+    };
+  }
+  function obsRetry() {
+    var d = Math.min(30, 2 + obs.retry++ * 2) * 1000;
+    status('obs', 'Пульт: нет связи с OBS (включи сервер WebSocket в OBS)');
+    setTimeout(obsConnect, d);
+  }
+  function pushConfig() {
+    if (!obs.ok || !obs.ws) return;
+    var cfg = {}; for (var k in fd) if (k.indexOf('obs') !== 0 && typeof fd[k] !== 'object') cfg[k] = fd[k];
+    try { obs.ws.send(JSON.stringify({ op: 6, d: { requestType: 'BroadcastCustomEvent', requestId: 'smc' + (++obs.id), requestData: { eventData: { target: 'sunaMusicDock', type: 'config', cfg: cfg } } } })); } catch (e) {}
+  }
+  var lastPush = '';
+  function pushState() {
+    if (!obs.ok || !obs.ws) return;
+    var st = stateObj();
+    var str = JSON.stringify(st);
+    try { obs.ws.send(JSON.stringify({ op: 6, d: { requestType: 'BroadcastCustomEvent', requestId: 'sm' + (++obs.id), requestData: { eventData: st } } })); } catch (e) {}
+    lastPush = str;
+  }
+  setInterval(pushState, 1000);
+
+  /* ---------------- Twitch EventSub ---------------- */
+  function twitchStart() {
+    tw.token = String(fd.twitchToken || '').trim().replace(/^oauth:/i, '');
+    if (!tw.token) { status('tw', 'Twitch: токен не указан — заказы за баллы не принимаются'); return; }
+    fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + tw.token } })
+      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
+      .then(function (j) {
+        tw.clientId = j.client_id; tw.userId = j.user_id; tw.login = j.login;
+        var sc = j.scopes || [];
+        tw.canManage = sc.indexOf('channel:manage:redemptions') >= 0;
+        tw.canChat = sc.indexOf('user:write:chat') >= 0;
+        if (sc.indexOf('channel:read:redemptions') < 0 && !tw.canManage) { status('tw', 'Twitch: у токена нет доступа к наградам — получи токен на странице «для музыки»'); return; }
+        var warn = [];
+        if (!tw.canManage) warn.push('не сможет возвращать баллы');
+        if (!tw.canChat) warn.push('не сможет писать в чат');
+        status('scope', warn.length ? 'Twitch: токен старого вида — виджет ' + warn.join(' и ') : '');
+        var days = j.expires_in ? Math.floor(j.expires_in / 86400) : null;
+        status('exp', days !== null && days < 7 ? 'Twitch: токен истекает через ' + days + ' дн. — скоро получи новый' : '');
+        connectWs('wss://eventsub.wss.twitch.tv/ws', true);
+      })
+      .catch(function () { status('tw', 'Twitch: токен недействителен или истёк — получи новый на странице входа'); });
+  }
+  function connectWs(url, needSub) {
+    var ws; try { ws = new WebSocket(url); } catch (e) { return retryWs(); }
+    ws.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      var type = m.metadata && m.metadata.message_type;
+      kick();
+      if (type === 'session_welcome') {
+        var old = tw.ws; tw.ws = ws; tw.retry = 0;
+        if (old && old !== ws) { old.onclose = null; try { old.close(); } catch (e) {} }
+        tw.keepalive = m.payload.session.keepalive_timeout_seconds || 10;
+        if (needSub) subscribe(m.payload.session.id); else status('tw', 'Twitch: подключено, заказы принимаются ✓');
+      } else if (type === 'session_reconnect') {
+        connectWs(m.payload.session.reconnect_url, false);
+      } else if (type === 'notification') {
+        var id = m.metadata.message_id; if (tw.seen[id]) return; tw.seen[id] = 1;
+        var e = m.payload.event;
+        if (!e || !e.reward) return;
+        var want = String(fd.rewardTitle || '').trim().toLowerCase().replace(/ё/g, 'е');
+        var got = String(e.reward.title || '').trim().toLowerCase().replace(/ё/g, 'е');
+        if (want && got === want) onRequest(e.user_input, e.user_name || e.user_login, e.user_login, e.id, e.reward.id);
+      } else if (type === 'revocation') { status('tw', 'Twitch: доступ отозван — получи новый токен'); tw.stopped = true; }
+    };
+    ws.onclose = function () { if (tw.ws === ws && !tw.stopped) { tw.ws = null; retryWs(); } };
+  }
+  function kick() {
+    clearTimeout(tw.watchdog);
+    tw.watchdog = setTimeout(function () { if (tw.ws) { var w = tw.ws; tw.ws = null; w.onclose = null; try { w.close(); } catch (e) {} } retryWs(); }, (tw.keepalive + 10) * 1000);
+  }
+  function retryWs() {
+    if (tw.stopped) return;
+    clearTimeout(tw.watchdog);
+    var d = Math.min(60, Math.pow(2, tw.retry++)) * 1000;
+    status('tw', 'Twitch: переподключаюсь…');
+    setTimeout(function () { connectWs('wss://eventsub.wss.twitch.tv/ws', true); }, d);
+  }
+  function subscribe(sid) {
+    fetch('https://api.twitch.tv/helix/eventsub/subscriptions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + tw.token, 'Client-Id': tw.clientId, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'channel.channel_points_custom_reward_redemption.add', version: '1', condition: { broadcaster_user_id: tw.userId }, transport: { method: 'websocket', session_id: sid } })
+    }).then(function (r) {
+      if (r.ok || r.status === 409) status('tw', 'Twitch: подключено, заказы принимаются ✓');
+      else status('tw', 'Twitch: не удалось подписаться на награды (код ' + r.status + ')');
+    }).catch(function () { status('tw', 'Twitch: ошибка сети при подписке'); });
+  }
+
+  /* ---------------- запуск ---------------- */
+  function fitStage() {
+    var s = Math.min((window.innerWidth || 1920) / 1920, (window.innerHeight || 1080) / 1080);
+    $('sm-stage').style.transform = 'scale(' + s + ')';
+  }
+  function loadFonts() {
+    var base = String(fd.fontsUrl || '').trim();
+    if (!base) return;
+    if (!/\/$/.test(base)) base += '/';
+    var st = document.createElement('style');
+    st.textContent = "@font-face{font-family:'SunaHamiltone';src:url('" + base + "HamiltoneG.otf')}" +
+      "@font-face{font-family:'SunaSouthern';src:url('" + base + "Southern-web.ttf')}";
+    document.head.appendChild(st);
+  }
+  function start(fieldData, channel, editor) {
+    fd = fieldData || {};
+    channelLogin = String(channel || '').toLowerCase();
+    isEditor = !!editor;
+    loadFonts();
+    fitStage();
+    window.addEventListener('resize', fitStage);
+    var done = false;
+    var apply = function (saved) {
+      if (done) return; done = true;
+      if (saved && Array.isArray(saved.queue) && Date.now() - (saved.at || 0) < 6 * 3600 * 1000) queue = saved.queue.concat(queue);
+      if (saved && saved.ui && typeof saved.ui === 'object') { ui = saved.ui; UI_KEYS.forEach(function (k) { if (ui[k] !== undefined) fd[k] = ui[k]; }); }
+      showQueueStatus();
+      loadYT();
+      twitchStart();
+      if (window.obsstudio || fd.obsAlways) obsConnect();
+      else if (isEditor) status('obs', 'Пульт работает только внутри OBS');
+    };
+    try { var p = storeGet(); if (p && p.then) p.then(apply, function () { apply(null); }); else apply(p); } catch (e) { apply(null); }
+    setTimeout(function () { apply(null); }, 3000);
+  }
+
+  window.addEventListener('onWidgetLoad', function (obj) {
+    try { var d = obj.detail || {}; start(d.fieldData, (d.channel || {}).username, d.overlay && d.overlay.isEditorMode); }
+    catch (e) { isEditor = true; status('err', 'Ошибка запуска: ' + e.message); }
+  });
+  window.addEventListener('onEventReceived', function (obj) {
+    try {
+      var d = obj.detail || {}, ev = d.event || {};
+      var l = d.listener || ev.listener;
+      if (l === 'message') onChat(ev.data);
+    } catch (e) { status('err', 'Ошибка: ' + e.message); }
+  });
+
+  window.__sunaMusic = { start: start, request: onRequest, chat: onChat, state: function () { return { mode: mode, queue: queue, probing: probing, current: current, paused: paused, bgWaiting: bgWaiting }; } };
+})();
+
+</script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var fd = window.__smConfig;
+  function go(channel) {
+    window.dispatchEvent(new CustomEvent('onWidgetLoad', { detail: { fieldData: fd, channel: { username: channel || '' }, overlay: { isEditorMode: q.has('debug') } } }));
+    if (channel) irc(channel.toLowerCase());
+  }
+  /* чат Twitch: анонимное чтение, как на сайте озвучки */
+  function irc(ch) {
+    var ws, retry = 0;
+    function connect() {
+      ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+      ws.onopen = function () {
+        retry = 0;
+        ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+        ws.send('PASS SCHMOOPIIE');
+        ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+        ws.send('JOIN #' + ch);
+      };
+      ws.onmessage = function (ev) {
+        String(ev.data).split('\r\n').forEach(function (line) {
+          if (!line) return;
+          if (line.indexOf('PING') === 0) { ws.send('PONG :tmi.twitch.tv'); return; }
+          var m = line.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\S+ :(.*)$/);
+          if (!m) return;
+          var tags = {};
+          (m[1] || '').split(';').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) tags[kv.slice(0, i)] = kv.slice(i + 1); });
+          var badges = (tags.badges || '').split(',').filter(Boolean).map(function (b) { return { type: b.split('/')[0] }; });
+          var text = m[3];
+          if (/^\u0001ACTION /.test(text)) text = text.replace(/^\u0001ACTION |\u0001$/g, '');
+          window.dispatchEvent(new CustomEvent('onEventReceived', { detail: { listener: 'message', event: { data: {
+            text: text, nick: m[2], displayName: (tags['display-name'] || m[2]).replace(/\\s/g, ' '), badges: badges, tags: tags } } } }));
+        });
+      };
+      ws.onclose = function () { setTimeout(connect, Math.min(30000, 1000 * Math.pow(2, retry++))); };
+    }
+    connect();
+  }
+  var tok = String(fd.twitchToken || '').trim().replace(/^oauth:/i, '');
+  if (fd.channel) go(fd.channel);
+  else if (tok) {
+    fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + tok } })
+      .then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { go(j.login || ''); }).catch(function () { go(''); });
+  } else go('');
+})();
+</script>
+</body>
+</html>

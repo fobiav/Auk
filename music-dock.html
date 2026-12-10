@@ -137,6 +137,16 @@ select.in { appearance: auto; }
       <option value="bl">слева снизу</option><option value="bc">снизу по центру</option><option value="br">справа снизу</option></select></label>
     <label class="lbl"><span>вид</span><select class="in" id="layout"><option value="row">А · рядом</option><option value="line">Б · строка</option><option value="center">В · по центру</option></select></label>
   </div>
+
+  <div class="sec">
+    <button class="btn" id="cfgToggle" type="button">⚙ Настройки виджета</button>
+    <div id="cfgBox" hidden style="display:flex;flex-direction:column;gap:8px">
+      <div class="hint" id="cfgMsg">Загружаю настройки из виджета…</div>
+      <div id="cfgFields" style="display:flex;flex-direction:column;gap:8px"></div>
+      <button class="btn" id="cfgSave" type="button">Сохранить настройки</button>
+      <div class="hint">После сохранения виджет перезапустится — музыка начнётся заново, очередь сохранится.</div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -187,6 +197,7 @@ select.in { appearance: auto; }
       } else if (m.op === 5 && m.d && m.d.eventType === 'CustomEvent') {
         var d = m.d.eventData || {};
         if (d.target === 'sunaMusicDock' && d.type === 'state') { st = d; lastSeen = Date.now(); setConn('ok', 'на связи'); render(); }
+        if (d.target === 'sunaMusicDock' && d.type === 'config' && window.__onCfg) window.__onCfg(d.cfg || {});
       }
     };
     ws.onclose = function (e) {
@@ -339,6 +350,73 @@ select.in { appearance: auto; }
     if (l) send({ cmd: 'playlist', items: l.items, key: l.key });
   };
   $('plShuffle').onclick = function () { send({ cmd: 'shuffle' }); };
+
+
+  /* --- настройки виджета --- */
+  var SCHEMA = [
+    { g: 'Twitch и заказы' },
+    { k: 'twitchToken', l: 'Токен Twitch (со страницы music-token)', t: 'password' },
+    { k: 'channel', l: 'Канал Twitch (пусто — возьмётся из токена)' },
+    { k: 'rewardTitle', l: 'Название награды для заказа' },
+    { k: 'maxMinutes', l: 'Макс. длина трека, минут', t: 'number' },
+    { k: 'banWords', l: 'Запрещённые слова (через запятую)', t: 'area' },
+    { k: 'chatReplies', l: 'Отвечать зрителю в чат', t: 'check' },
+    { g: 'Плашка' },
+    { k: 'showMode', l: 'Когда показывать', t: 'select', o: [['always', 'всегда'], ['seconds', 'только в начале трека'], ['off', 'не показывать']] },
+    { k: 'showSeconds', l: 'Сколько секунд (для «в начале»)', t: 'number' },
+    { k: 'plateScale', l: 'Размер (1 = обычный)', t: 'number', step: '0.05' },
+    { k: 'plateMargin', l: 'Отступ от края, px', t: 'number' },
+    { k: 'vinyl', l: 'Пластинка', t: 'select', o: [['contour', 'контур'], ['solid', 'светлая с заливкой']] },
+    { k: 'headline', l: 'Надпись сверху' },
+    { k: 'labelRequest', l: 'Подпись для заказа' },
+    { k: 'labelPlaylist', l: 'Подпись для плейлиста' },
+    { k: 'ownerName', l: 'Моё имя для плейлиста' },
+    { k: 'shuffle', l: 'Фон в случайном порядке', t: 'check' },
+    { g: 'Команды в чате' },
+    { k: 'cmdSkip', l: 'Пропустить' }, { k: 'cmdPause', l: 'Пауза' }, { k: 'cmdPlay', l: 'Продолжить' },
+    { k: 'cmdClear', l: 'Очистить очередь' }, { k: 'cmdAdd', l: 'Добавить трек самой' },
+    { k: 'allowMods', l: 'Модераторы тоже могут', t: 'check' },
+    { g: 'Тексты ответов в чат' },
+    { k: 'msgAccepted', l: 'Заказ принят ({user}, {title}, {pos})', t: 'area' },
+    { k: 'msgNoLink', l: 'Нет ссылки', t: 'area' }, { k: 'msgTooLong', l: 'Слишком длинный', t: 'area' },
+    { k: 'msgBanned', l: 'Запрещённое', t: 'area' }, { k: 'msgNoEmbed', l: 'Нельзя включить', t: 'area' },
+    { k: 'msgNotFound', l: 'Не найдено', t: 'area' }, { k: 'msgLive', l: 'Трансляция', t: 'area' },
+    { k: 'msgClosed', l: 'Заказы закрыты', t: 'area' }, { k: 'msgRemoved', l: 'Заказ убран', t: 'area' }
+  ];
+  function buildCfg() {
+    var box = $('cfgFields'); var h = '';
+    SCHEMA.forEach(function (f) {
+      if (f.g) { h += '<div class="h" style="margin-top:6px"><span>' + esc(f.g) + '</span></div>'; return; }
+      var id = 'cf_' + f.k;
+      if (f.t === 'check') h += '<label class="chk"><input type="checkbox" id="' + id + '">' + esc(f.l) + '</label>';
+      else if (f.t === 'select') h += '<label style="display:flex;flex-direction:column;gap:4px"><span class="hint">' + esc(f.l) + '</span><select class="in" id="' + id + '">' + f.o.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+      else if (f.t === 'area') h += '<label style="display:flex;flex-direction:column;gap:4px"><span class="hint">' + esc(f.l) + '</span><textarea class="in" id="' + id + '" rows="2" style="resize:vertical"></textarea></label>';
+      else h += '<label style="display:flex;flex-direction:column;gap:4px"><span class="hint">' + esc(f.l) + '</span><input class="in" id="' + id + '" ' + (f.t === 'number' ? 'type="number" step="' + (f.step || '1') + '"' : f.t === 'password' ? 'type="password" autocomplete="off"' : '') + '></label>';
+    });
+    box.innerHTML = h;
+  }
+  buildCfg();
+  function fillCfg(c) {
+    SCHEMA.forEach(function (f) {
+      if (!f.k) return; var el = $('cf_' + f.k); if (!el) return;
+      if (f.t === 'check') el.checked = c[f.k] !== false; else el.value = c[f.k] == null ? '' : c[f.k];
+    });
+    $('cfgMsg').textContent = '';
+  }
+  $('cfgToggle').onclick = function () {
+    var box = $('cfgBox'); box.hidden = !box.hidden;
+    if (!box.hidden) { $('cfgMsg').textContent = 'Загружаю настройки из виджета…'; send({ cmd: 'getConfig' }); }
+  };
+  $('cfgSave').onclick = function () {
+    var c = {};
+    SCHEMA.forEach(function (f) {
+      if (!f.k) return; var el = $('cf_' + f.k); if (!el) return;
+      c[f.k] = f.t === 'check' ? el.checked : f.t === 'number' ? (+el.value || 0) : el.value;
+    });
+    send({ cmd: 'config', cfg: c });
+    $('cfgMsg').textContent = 'Сохранено ✓ Виджет перезапускается…';
+  };
+  window.__onCfg = fillCfg;
 
   drawLists();
   connect();
