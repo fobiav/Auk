@@ -75,6 +75,7 @@ select.in { appearance: auto; }
   <span class="brand">Музыка</span>
   <button class="conn" id="connBtn" type="button" aria-label="Настройки подключения"><span class="dot" id="dot"></span><span id="connText">нет связи</span></button>
 </div>
+<div id="diag" hidden style="flex:none;padding:8px 12px;font-size:12px;line-height:1.4;color:#E3C98A;background:rgba(217,194,122,.08);border-bottom:1px solid rgba(179,200,241,.12)"></div>
 <div class="body" id="body">
 
   <div class="sec settings" id="settings">
@@ -202,6 +203,9 @@ select.in { appearance: auto; }
   var localT = 0, localD = 0, localAt = 0;
   function render() {
     if (!st) return;
+    var dg = (st.diag || []).filter(function (x) { return !/✓|готов/.test(x); });
+    $('diag').hidden = !dg.length;
+    $('diag').innerHTML = dg.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
     var n = st.now;
     $('nowTitle').textContent = n ? n.title : '—';
     $('nowSub').textContent = n ? (n.kind + ' · ' + n.by) : (st.hasBg ? 'тишина' : 'фоновый плейлист не запущен');
