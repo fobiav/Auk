@@ -408,6 +408,7 @@ select.in { appearance: auto; }
     edKey = k; var l = curList(); if (!l) return;
     $('ed').hidden = false; $('edName').value = l.name; $('edFind').value = ''; $('edMsg').textContent = ''; $('undo').hidden = true; lastRemoved = null;
     drawSongs(); $('ed').scrollIntoView({ block: 'nearest' });
+    if (l.items.some(function (id) { return !titles[id] && !broken[id]; })) runCheck(true);
   }
   function closeEditor() { edKey = ''; $('ed').hidden = true; }
   var lastSongsKey = '';
@@ -499,9 +500,10 @@ select.in { appearance: auto; }
       throw new Error('?');
     }).catch(function () { return viaNoembed(); });
   }
-  $('edCheck').onclick = function () {
+  $('edCheck').onclick = function () { runCheck(false); };
+  function runCheck(onlyMissing) {
     var l = curList(); if (!l || checking) return;
-    var todo = l.items.slice(), done = 0, bad = 0, fail = 0, total = todo.length;
+    var todo = l.items.filter(function (id) { return !onlyMissing || (!titles[id] && !broken[id]); }), done = 0, bad = 0, fail = 0, total = todo.length;
     checking = true; $('edCheck').disabled = true;
     function step() {
       var id = todo.shift();
@@ -512,17 +514,18 @@ select.in { appearance: auto; }
         else if (res.gone) { broken[id] = 'gone'; bad++; }
       }).catch(function () { fail++; }).then(function () {
         done++;
-        $('edMsg').textContent = 'Проверяю: ' + done + ' из ' + total;
+        $('edMsg').textContent = (onlyMissing ? 'Загружаю названия: ' : 'Проверяю: ') + done + ' из ' + total;
         if (done % 10 === 0) { saveTitles(); if (edKey === l.key) drawSongs(true); }
         return step();
       });
     }
     Promise.all([step(), step(), step(), step()]).then(function () {
       saveTitles(); checking = false; $('edCheck').disabled = false;
-      $('edMsg').textContent = 'Готово. Не работают: ' + bad + (fail ? '. Не удалось проверить: ' + fail + ' (попробуй ещё раз позже)' : '');
+      $('edMsg').textContent = (fail && fail === total) ? 'Не получилось загрузить названия — нет связи с YouTube. Попробуй кнопку «Проверить» чуть позже.'
+        : 'Готово. Не работают: ' + bad + (fail ? '. Не удалось проверить: ' + fail + ' (нажми «Проверить» ещё раз)' : '');
       if (edKey === l.key) drawSongs(true);
     });
-  };
+  }
 
   /* --- настройки виджета --- */
   var SCHEMA = [
