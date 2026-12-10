@@ -7,11 +7,17 @@
 <style>
 html, body { margin: 0; background: transparent; overflow: hidden; }
 #box > div, #box iframe { position: absolute; left: 0; top: 0; width: 320px; height: 180px; }
-#info { font: 14px/1.5 Georgia, serif; color: #8E9BC4; padding: 16px; }
+#info { font: 14px/1.5 Georgia, serif; color: #8E9BC4; padding: 16px; background: #1E2030; min-height: 100vh; box-sizing: border-box; }
+.test #box > div, .test #box iframe { position: static; width: 480px; height: 270px; margin: 16px; }
 </style>
 </head>
 <body>
-<div id="info">Это невидимый плеер для музыкального виджета. Открывать его отдельно не нужно — виджет StreamElements загружает его сам.</div>
+<div id="info">
+<b style="color:#B3C8F1">Проверка плеера</b><br>
+Это невидимый плеер для музыкального виджета. Здесь можно проверить, запускается ли YouTube.<br><br>
+<input id="tl" style="width:420px;max-width:90vw;padding:6px" placeholder="ссылка на плейлист или видео YouTube"> <button id="tb" style="padding:6px 12px">Проверить</button>
+<div id="ts" style="margin-top:10px;color:#DCE6FA">Загружаю YouTube…</div>
+</div>
 <div id="box"></div>
 <script>
 /* Плеер YouTube / ВК для музыкального виджета Suna Nort.
@@ -64,9 +70,30 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 
   window.onYouTubeIframeAPIReady = function () {
     ytReady = true;
+    if (!inFrame) testMode();
     queue.splice(0).forEach(handle);
     send({ sm: 'hello' });
   };
+  function testMode() {
+    document.body.classList.add('test');
+    var ts = document.getElementById('ts');
+    ts.textContent = 'YouTube загрузился ✓ Вставь ссылку и нажми «Проверить».';
+    document.getElementById('tb').onclick = function () {
+      var v = document.getElementById('tl').value.trim();
+      var m = v.match(/[?&]list=([A-Za-z0-9_-]+)/), vid = v.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      if (!m && !vid) { ts.textContent = 'Не вижу ссылку YouTube'; return; }
+      box.innerHTML = ''; ts.textContent = 'Запускаю…';
+      var el = document.createElement('div'); el.id = 'tp'; box.appendChild(el);
+      var pv = { autoplay: 1, playsinline: 1, origin: location.origin };
+      if (m) { pv.listType = 'playlist'; pv.list = m[1]; }
+      var tp = new YT.Player('tp', { width: 480, height: 270, videoId: vid ? vid[1] : undefined, playerVars: pv, events: {
+        onReady: function () { ts.textContent = 'Плеер готов ✓ Если звука нет — кликни по видео.'; try { tp.playVideo(); } catch (e) {} },
+        onStateChange: function (e) { if (e.data === 1) { var d = tp.getVideoData(); ts.textContent = 'Играет ✓ ' + (d.title || ''); } },
+        onError: function (e) { ts.textContent = 'Ошибка YouTube ' + e.data + (e.data === 150 || e.data === 101 ? ' — автор запретил встраивание этого видео' : e.data === 100 ? ' — видео не найдено или приватное' : e.data === 153 || e.data === 152 ? ' — YouTube не принял адрес страницы' : ''); }
+      } });
+    };
+  }
+  setTimeout(function () { if (!ytReady) { var ts = document.getElementById('ts'); if (ts) ts.textContent = 'YouTube не загрузился за 10 секунд — похоже, он недоступен с этого компьютера (сеть, VPN или блокировщик).'; } }, 10000);
   var s = document.createElement('script');
   s.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(s);
