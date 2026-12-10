@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Музыка на стриме — вход и награда</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; min-height: 100vh; background: linear-gradient(155deg, #12152F, #2B2457); font: 17px/1.5 Georgia, serif; color: #2A2F6E; display: flex; align-items: flex-start; justify-content: center; padding: 40px 0; box-sizing: border-box; }
+  .card { width: min(680px, 92vw); background: rgba(255,255,255,.94); border: 2px solid #FFFFFF; outline: 2px solid #545CB4; padding: 28px 32px; box-sizing: border-box; }
+  h1 { margin: 0 0 6px; font-size: 26px; text-transform: uppercase; color: #545CB4; letter-spacing: .02em; }
+  h2 { margin: 26px 0 6px; font-size: 20px; text-transform: uppercase; color: #545CB4; border-top: 2px dashed #B3C8F1; padding-top: 18px; }
+  p { margin: 8px 0; }
+  label { display: block; margin-top: 14px; font-weight: 700; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 2px solid #545CB4; background: #FFFFFF; font: 15px/1.4 Consolas, monospace; color: #2A2F6E; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  textarea { height: 70px; resize: none; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  button { margin-top: 14px; margin-right: 8px; padding: 12px 20px; background: #545CB4; color: #FFFFFF; border: 2px solid #545CB4; font: 700 17px Georgia, serif; cursor: pointer; }
+  button.ghost { background: #FFFFFF; color: #545CB4; }
+  .note { margin-top: 14px; padding: 10px 12px; background: #DCE6FA; border-left: 4px solid #545CB4; font-size: 15px; }
+  .ok { color: #2b7a3d; font-weight: 700; }
+  .err { color: #b3324a; font-weight: 700; }
+  code { background: #DCE6FA; padding: 1px 5px; }
+  .reward { margin-top: 10px; padding: 10px 12px; border: 2px solid #B3C8F1; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Музыка на стриме · вход через Twitch</h1>
+  <p>Отдельный токен для музыкального виджета: он умеет видеть заказы, возвращать баллы и писать ответ в чат. Токен снежного шара от этого не меняется. Всё остаётся у тебя в браузере.</p>
+
+  <div id="step1">
+    <label for="cid">Client ID твоего приложения Twitch</label>
+    <input id="cid" placeholder="тот же, что для снежного шара" autocomplete="off" spellcheck="false">
+    <p style="font-size:15px">Адрес этой страницы нужно добавить в приложение Twitch как ещё один OAuth Redirect URL:<br><code id="here"></code></p>
+    <button id="go">Войти через Twitch</button>
+  </div>
+
+  <div id="step2" hidden>
+    <p id="who"></p>
+    <label for="tok">Токен для музыкального виджета</label>
+    <textarea id="tok" readonly></textarea>
+    <button id="copy">Скопировать токен</button>
+    <button id="again" class="ghost">Получить заново</button>
+    <div class="note">Вставь его в поле «Токен Twitch» в настройках музыкального виджета. В снежный шар его вставлять не нужно. Не показывай токен на стриме.</div>
+
+    <h2>Награда «Заказать трек»</h2>
+    <p style="font-size:15px">Награду нужно создать здесь, а не в панели Twitch: только тогда виджет сможет возвращать баллы за неподходящие треки.</p>
+    <div id="rewards"></div>
+    <div class="row">
+      <div><label for="rTitle">Название</label><input id="rTitle" value="Заказать трек" maxlength="45"></div>
+      <div><label for="rCost">Стоимость (баллов)</label><input id="rCost" type="number" min="1" value="1000"></div>
+    </div>
+    <label for="rPrompt">Описание для зрителей</label>
+    <textarea id="rPrompt" maxlength="200">Вставь ссылку на YouTube или ВК Видео. Если трек не подойдёт (длинный, запрещённый, нельзя включить), баллы вернутся автоматически.</textarea>
+    <div class="row">
+      <div><label for="rCd">Кулдаун (секунд, 0 — без)</label><input id="rCd" type="number" min="0" value="60"></div>
+      <div><label for="rPer">Лимит на стрим на зрителя (0 — без)</label><input id="rPer" type="number" min="0" value="0"></div>
+    </div>
+    <label style="font-weight:400"><input id="rOn" type="checkbox" checked>Награда включена</label>
+    <button id="create">Создать награду</button>
+    <button id="update" class="ghost" hidden>Сохранить изменения</button>
+  </div>
+
+  <p id="msg"></p>
+</div>
+<script>
+(function () {
+  var here = location.origin + location.pathname;
+  var $ = function (id) { return document.getElementById(id); };
+  var token = '', clientId = '', userId = '', editId = '';
+  $('here').textContent = here;
+  try { $('cid').value = localStorage.getItem('sgClientId') || ''; } catch (e) {}
+  function msg(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+
+  $('go').onclick = function () {
+    var cid = $('cid').value.trim();
+    if (!/^[a-z0-9]{20,40}$/i.test(cid)) { msg('Проверь Client ID — длинная строка из латинских букв и цифр.', 'err'); return; }
+    try { localStorage.setItem('sgClientId', cid); } catch (e) {}
+    var state = Math.random().toString(36).slice(2);
+    try { sessionStorage.setItem('smState', state); } catch (e) {}
+    location.href = 'https://id.twitch.tv/oauth2/authorize?response_type=token&client_id=' + encodeURIComponent(cid) +
+      '&redirect_uri=' + encodeURIComponent(here) +
+      '&scope=' + encodeURIComponent('channel:read:redemptions channel:manage:redemptions user:write:chat') +
+      '&force_verify=true&state=' + state;
+  };
+  $('copy').onclick = function () {
+    var t = $('tok'); t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { msg('Токен скопирован!', 'ok'); }, function () { document.execCommand('copy'); msg('Токен скопирован!', 'ok'); });
+  };
+  $('again').onclick = function () { $('step2').hidden = true; $('step1').hidden = false; msg(''); };
+
+  function api(method, path, body) {
+    return fetch('https://api.twitch.tv/helix/' + path, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'Client-Id': clientId, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.message || ('код ' + r.status)); return j; }); });
+  }
+  function form() {
+    var cd = Math.max(0, +$('rCd').value || 0), per = Math.max(0, +$('rPer').value || 0);
+    return { title: $('rTitle').value.trim(), cost: Math.max(1, +$('rCost').value || 1), prompt: $('rPrompt').value.trim(),
+      is_enabled: $('rOn').checked, is_user_input_required: true, should_redemptions_skip_request_queue: false,
+      is_global_cooldown_enabled: cd > 0, global_cooldown_seconds: cd || 1,
+      is_max_per_user_per_stream_enabled: per > 0, max_per_user_per_stream: per || 1 };
+  }
+  function loadRewards() {
+    api('GET', 'channel_points/custom_rewards?broadcaster_id=' + userId + '&only_manageable_rewards=true').then(function (j) {
+      var box = $('rewards'); box.innerHTML = '';
+      (j.data || []).forEach(function (r) {
+        var d = document.createElement('div'); d.className = 'reward';
+        d.textContent = '«' + r.title + '» · ' + r.cost + ' баллов' + (r.is_enabled ? '' : ' · выключена') + ' ';
+        var b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Изменить'; b.style.marginTop = '6px';
+        b.onclick = function () {
+          editId = r.id; $('rTitle').value = r.title; $('rCost').value = r.cost; $('rPrompt').value = r.prompt || '';
+          $('rCd').value = r.global_cooldown_setting && r.global_cooldown_setting.is_enabled ? r.global_cooldown_setting.global_cooldown_seconds : 0;
+          $('rPer').value = r.max_per_user_per_stream_setting && r.max_per_user_per_stream_setting.is_enabled ? r.max_per_user_per_stream_setting.max_per_user_per_stream : 0;
+          $('rOn').checked = r.is_enabled; $('update').hidden = false; msg('Меняешь «' + r.title + '». Не забудь «Сохранить изменения».');
+        };
+        d.appendChild(b); box.appendChild(d);
+      });
+      if ((j.data || []).length) { $('create').textContent = 'Создать ещё одну'; }
+    }).catch(function (e) { msg('Не получилось загрузить награды: ' + e.message, 'err'); });
+  }
+  $('create').onclick = function () {
+    var f = form(); if (!f.title) { msg('Укажи название награды', 'err'); return; }
+    api('POST', 'channel_points/custom_rewards?broadcaster_id=' + userId, f).then(function () {
+      msg('Награда «' + f.title + '» создана! Название впиши в настройки виджета (поле «Название награды»).', 'ok'); loadRewards();
+    }).catch(function (e) { msg('Не получилось создать: ' + e.message + (/partner|affiliate/i.test(e.message) ? ' (баллы канала есть только у компаньонов и партнёров)' : ''), 'err'); });
+  };
+  $('update').onclick = function () {
+    if (!editId) return;
+    var f = form();
+    api('PATCH', 'channel_points/custom_rewards?broadcaster_id=' + userId + '&id=' + editId, f).then(function () {
+      msg('Изменения сохранены. Если поменяла название — впиши новое в настройки виджета.', 'ok'); $('update').hidden = true; editId = ''; loadRewards();
+    }).catch(function (e) { msg('Не получилось сохранить: ' + e.message, 'err'); });
+  };
+
+  var h = new URLSearchParams(location.hash.slice(1));
+  var q = new URLSearchParams(location.search);
+  if (q.get('error')) msg('Twitch вернул ошибку: ' + (q.get('error_description') || q.get('error')), 'err');
+  var t = h.get('access_token');
+  if (t) {
+    var st = null; try { st = sessionStorage.getItem('smState'); } catch (e) {}
+    history.replaceState(null, '', here);
+    if (st && h.get('state') !== st) { msg('Что-то пошло не так (state не совпал). Попробуй ещё раз.', 'err'); return; }
+    token = t;
+    $('step1').hidden = true; $('step2').hidden = false; $('tok').value = t;
+    fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + t } }).then(function (r) { return r.json(); }).then(function (j) {
+      clientId = j.client_id; userId = j.user_id;
+      var days = j.expires_in ? Math.floor(j.expires_in / 86400) : null;
+      $('who').innerHTML = 'Вход выполнен: <b></b>' + (days !== null ? ' · токен действует примерно ' + days + ' дн.' : '');
+      $('who').querySelector('b').textContent = j.login || '';
+      loadRewards();
+    }).catch(function () { msg('Не получилось проверить токен', 'err'); });
+  }
+})();
+</script>
+</body>
+</html>
