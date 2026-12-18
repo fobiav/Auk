@@ -1,0 +1,128 @@
+/* Снежный шар чата — Suna Nort */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+#sg-root { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+#sg-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;
+  font-family: 'SunaSouthern', Georgia, serif; color: #2A2F6E; }
+
+/* ---------- шар ---------- */
+#sg-globeWrap { position: absolute; left: 0; top: 0; width: 300px; height: 400px; transform-origin: 0 0;
+  transition: transform 1.2s cubic-bezier(.45,0,.2,1); }
+#sg-globeWrap.sg-noanim { transition: none; }
+#sg-globe { position: relative; width: 300px; height: 400px; }
+#sg-gsvg, #gsvg { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 150px 292px; }
+#sg-glow { position: absolute; left: 25px; top: 15px; width: 250px; height: 250px; border-radius: 50%; }
+#sg-glow.sg-on { animation: sgGlow 1.6s ease-out; }
+#sg-fglow { position: absolute; left: -40px; top: -40px; width: 380px; height: 380px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,232,163,.7), rgba(255,232,163,0) 68%); opacity: 0; transition: opacity .6s ease; }
+#sg-globeWrap.sg-center #sg-fglow { opacity: 1; animation: sgFGlow 2.2s ease-in-out infinite; }
+#sg-pop { position: absolute; left: 0; right: 0; top: 112px; text-align: center; opacity: 0; }
+#sg-pop span { display: inline-block; padding: 6px 16px; background: #545CB4; color: #FFFFFF; border: 2px solid #FFFFFF;
+  font-family: 'SunaDruzhok', Georgia, serif; font-size: 22px; text-transform: uppercase; }
+#sg-pop.sg-on { animation: sgPop 2.4s ease-out; }
+
+#sg-label { position: absolute; left: 14px; right: 14px; top: 304px; padding: 6px 12px 5px; box-sizing: border-box;
+  background: rgba(255,255,255,.88); border: 2px solid #FFFFFF; outline: 2px solid #545CB4;
+  display: flex; flex-direction: column; gap: 5px; }
+#sg-label.sg-hidden { display: none; }
+.sg-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#sg-lvl { flex: none; white-space: nowrap; font-family: 'SunaDruzhok', Georgia, serif; font-size: 22px; text-transform: uppercase; color: #545CB4; }
+#sg-name { white-space: nowrap; font-variant-ligatures: none; font-family: 'SunaHamiltone', cursive; font-size: 28px; line-height: 1; color: #2A2F6E; }
+.sg-bar { height: 12px; border: 2px solid #545CB4; background: #DCE6FA; }
+#sg-barIn { height: 100%; width: 0; background: #545CB4; transition: width .8s ease; }
+#sg-next { font-size: 16px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.gpart, .gdeco { opacity: 0; transition: opacity .9s ease; }
+.gpart.on, .gdeco.on { opacity: 1; }
+.gdeco.sg-new { animation: sgDecoPop .7s ease-out; transform-box: fill-box; transform-origin: center; }
+.gfl { animation: sgFall linear infinite; }
+.gtw { animation: sgTwinkle 3s ease-in-out infinite; }
+.sg-blink { animation: sgBlink 1.2s ease-in-out infinite; }
+
+/* кормление пингвина */
+.fFish, .fEyeH, .fHearts { opacity: 0; }
+#sg-globe.sg-feed .fFish { animation: sgFish 3.6s ease-in-out; }
+#sg-globe.sg-feed .fBody { animation: sgBody 3.6s ease-in-out; }
+#sg-globe.sg-feed .fEyeN { animation: sgEyeN 3.6s ease-in-out; }
+#sg-globe.sg-feed .fEyeH { animation: sgEyeH 3.6s ease-in-out; }
+#sg-globe.sg-feed .fCheek { animation: sgCheek 3.6s ease-in-out; transform-box: fill-box; transform-origin: center; }
+#sg-globe.sg-feed .fHearts { animation: sgHearts 3.6s ease-in-out; }
+
+/* встряхивание */
+#gsvg.sg-shake { animation: sgShake 3s ease-in-out; }
+#storm { opacity: 0; transition: opacity .6s ease; }
+#storm.on { opacity: 1; }
+.gst { animation: sgSwirl linear infinite; }
+.gst2 { animation: sgSwirl2 linear infinite; }
+
+/* ---------- праздник ---------- */
+#sg-dim { position: absolute; inset: 0; background: rgba(20,22,60,.35); opacity: 0; transition: opacity .8s ease; }
+#sg-dim.on { opacity: 1; }
+#sg-card { position: absolute; left: 60px; top: 150px; width: 1220px; height: 770px; box-sizing: border-box; overflow: hidden;
+  background: radial-gradient(ellipse 560px 420px at 610px 450px, rgba(126,150,212,.95), rgba(84,92,180,.95) 60%, rgba(42,47,110,.96));
+  border: 3px solid #FFFFFF; outline: 3px dashed rgba(255,255,255,.6); outline-offset: 8px; color: #FFFFFF;
+  clip-path: inset(0 50% 0 50%); opacity: 0; transition: clip-path .8s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+#sg-card.on { clip-path: inset(0 0 0 0); opacity: 1; }
+#sg-card.closing { clip-path: inset(0 50% 0 50%); opacity: 1; }
+.sg-abs { position: absolute; }
+.sg-burst { position: absolute; animation: sgBurst 2.6s ease-out infinite; }
+.sg-conf { position: absolute; top: 0; animation: sgConf linear infinite; }
+.sg-script { font-family: 'SunaHamiltone', cursive; font-variant-ligatures: none; }
+.sg-dr { font-family: 'SunaDruzhok', Georgia, serif; text-transform: uppercase; }
+.sg-stat { padding: 12px 20px; background: rgba(255,255,255,.16); border: 3px solid #FFFFFF; }
+.sg-stat b { display: block; font-family: 'SunaDruzhok', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 1; }
+.sg-stat span { font-size: 22px; color: #DCE6FA; }
+.sg-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.sg-who { display: flex; flex-direction: column; align-items: center; max-width: 100%; animation: sgPopIn .6s ease-out both; }
+.sg-nick { margin-top: 4px; max-width: 100%; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-cnt { font-size: 18px; color: #DCE6FA; margin-bottom: 8px; }
+.sg-step { width: 100%; box-sizing: border-box; border: 3px solid #FFFFFF; transform-origin: bottom; animation: sgGrow .6s ease-out both;
+  display: flex; flex-direction: column; align-items: center; }
+.sg-step i { display: block; width: 100%; height: 8px; }
+.sg-step b { margin-top: 6px; font-family: 'SunaDruzhok', Georgia, serif; font-weight: 400; font-size: 76px; line-height: 1; }
+.sg-spin { animation: sgSpin 6s linear infinite; }
+
+#sg-status { position: absolute; left: 20px; top: 20px; padding: 10px 14px; background: rgba(42,47,110,.9); color: #FFFFFF;
+  border: 2px solid #FFFFFF; font: 18px/1.4 Arial, sans-serif; display: none; max-width: 760px; }
+#sg-status.on { display: block; }
+
+/* ---------- анимации ---------- */
+@keyframes sgFall { 0% { transform: translate(0,-10px); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(8px,190px); opacity: 0 } }
+@keyframes sgTwinkle { 0%,100% { opacity: .9 } 50% { opacity: .35 } }
+@keyframes sgBlink { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+@keyframes sgGlow { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0) } 30% { box-shadow: 0 0 40px 12px rgba(255,255,255,.9) } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0) } }
+@keyframes sgPop { 0% { opacity: 0; transform: translateY(10px) scale(.8) } 20% { opacity: 1; transform: none } 80% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes sgFGlow { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
+@keyframes sgDecoPop { 0% { transform: scale(.2) } 60% { transform: scale(1.5) } 100% { transform: scale(1) } }
+@keyframes sgFish { 0% { transform: translate(150px,30px) rotate(-20deg); opacity: 0 } 6% { opacity: 1 } 30% { transform: translate(150px,150px) rotate(15deg) } 38% { transform: translate(150px,184px) rotate(80deg) scale(1); opacity: 1 } 50% { transform: translate(150px,192px) rotate(90deg) scale(.2); opacity: 0 } 100% { transform: translate(150px,192px) scale(.2); opacity: 0 } }
+@keyframes sgBody { 0%,36% { transform: translateY(0) } 40% { transform: translateY(-3px) } 44% { transform: translateY(1px) } 48% { transform: translateY(-3px) } 52% { transform: translateY(1px) } 56% { transform: translateY(0) } 64% { transform: translateY(-16px) } 70% { transform: translateY(0) } 77% { transform: translateY(-12px) } 83% { transform: translateY(0) } 89% { transform: translateY(-6px) } 94%,100% { transform: translateY(0) } }
+@keyframes sgEyeN { 0%,56% { opacity: 1 } 58%,94% { opacity: 0 } 97%,100% { opacity: 1 } }
+@keyframes sgEyeH { 0%,56% { opacity: 0 } 58%,94% { opacity: 1 } 97%,100% { opacity: 0 } }
+@keyframes sgCheek { 0%,38% { transform: scale(1) } 42%,54% { transform: scale(1.6) } 58%,100% { transform: scale(1) } }
+@keyframes sgHearts { 0%,56% { opacity: 0; transform: translateY(8px) } 62% { opacity: 1 } 90% { opacity: 1 } 100% { opacity: 0; transform: translateY(-26px) } }
+@keyframes sgShake { 0% { transform: rotate(0) } 3% { transform: rotate(-14deg) translateX(-10px) } 6% { transform: rotate(13deg) translateX(10px) } 9% { transform: rotate(-13deg) translateX(-10px) } 12% { transform: rotate(12deg) translateX(9px) } 15% { transform: rotate(-6deg) } 22% { transform: rotate(0) } 28% { transform: rotate(-15deg) translateX(-12px) translateY(-6px) } 31% { transform: rotate(15deg) translateX(12px) } 34% { transform: rotate(-15deg) translateX(-12px) translateY(-6px) } 37% { transform: rotate(14deg) translateX(11px) } 40% { transform: rotate(-14deg) translateX(-10px) } 43% { transform: rotate(8deg) } 50% { transform: rotate(0) } 56% { transform: rotate(-16deg) translateX(-14px) translateY(-8px) } 59% { transform: rotate(16deg) translateX(14px) } 62% { transform: rotate(-16deg) translateX(-14px) translateY(-8px) } 65% { transform: rotate(16deg) translateX(14px) } 68% { transform: rotate(-12deg) } 72% { transform: rotate(7deg) } 78% { transform: rotate(-3deg) } 85%,100% { transform: rotate(0) } }
+@keyframes sgSwirl { 0% { transform: translate(-50px,-30px) } 25% { transform: translate(50px,40px) } 50% { transform: translate(-40px,110px) } 75% { transform: translate(45px,170px) } 100% { transform: translate(-20px,240px) } }
+@keyframes sgSwirl2 { 0% { transform: translate(50px,-30px) } 25% { transform: translate(-45px,50px) } 50% { transform: translate(40px,120px) } 75% { transform: translate(-50px,175px) } 100% { transform: translate(20px,240px) } }
+@keyframes sgConf { 0% { transform: translateY(-60px) rotate(0) } 100% { transform: translateY(800px) rotate(540deg) } }
+@keyframes sgBurst { 0% { transform: scale(.15); opacity: 0 } 8% { opacity: 1 } 55% { opacity: 1 } 100% { transform: scale(1.25); opacity: 0 } }
+@keyframes sgDrop { 0% { transform: translateY(-40px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes sgLeft { 0% { transform: translateX(60px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes sgGrow { 0% { transform: scaleY(0) } 100% { transform: scaleY(1) } }
+@keyframes sgPopIn { 0% { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: none; opacity: 1 } }
+@keyframes sgSpin { 0% { transform: rotate(0) } 100% { transform: rotate(360deg) } }
+
+/* ---------- Санта и подарки ---------- */
+.santa { opacity: 0; }
+.santa.fly { opacity: 1; animation: sgSanta 6s linear both; }
+.santaIn { animation: sgBob .55s ease-in-out infinite alternate; }
+.deer { animation: sgBob .38s ease-in-out infinite alternate; }
+.deer.d2 { animation-delay: -.19s; }
+#sg-bigSanta { position: absolute; left: 0; top: 0; width: 1920px; height: 400px; overflow: visible; pointer-events: none; }
+#sg-bigG { opacity: 0; }
+#sg-bigG.fly { opacity: 1; animation: sgBigSanta 8s linear both; }
+.sgift { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.sgift.on { opacity: 1; }
+.sgift.sg-gdrop { animation: sgGiftDrop .95s linear both; }
+@keyframes sgBob { 0% { transform: translateY(-2px) rotate(-2deg) } 100% { transform: translateY(2px) rotate(2deg) } }
+@keyframes sgSanta { 0% { transform: translate(-90px,86px) } 25% { transform: translate(30px,70px) } 50% { transform: translate(150px,62px) } 75% { transform: translate(270px,70px) } 100% { transform: translate(390px,86px) } }
+@keyframes sgBigSanta { 0% { transform: translate(-340px,130px) scale(2.6) } 25% { transform: translate(320px,100px) scale(2.6) } 50% { transform: translate(980px,80px) scale(2.6) } 75% { transform: translate(1640px,100px) scale(2.6) } 100% { transform: translate(2300px,135px) scale(2.6) } }
+@keyframes sgGiftDrop { 0% { transform: translateY(var(--dy)) rotate(-25deg); opacity: 0; animation-timing-function: ease-in } 6% { opacity: 1 } 70% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out } 82% { transform: translateY(-8px); animation-timing-function: ease-in } 100% { transform: translateY(0) } }

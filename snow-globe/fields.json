@@ -1,0 +1,270 @@
+{
+  "corner": {
+    "type": "dropdown",
+    "label": "Угол экрана для шара",
+    "value": "tr",
+    "options": {
+      "tr": "справа сверху",
+      "tl": "слева сверху",
+      "bl": "слева снизу",
+      "br": "справа снизу"
+    },
+    "group": "Шар"
+  },
+  "margin": {
+    "type": "number",
+    "label": "Отступ от края (px)",
+    "value": 40,
+    "min": 0,
+    "max": 400,
+    "step": 1,
+    "group": "Шар"
+  },
+  "globeScale": {
+    "type": "slider",
+    "label": "Размер шара",
+    "value": 0.6,
+    "min": 0.3,
+    "max": 1.5,
+    "step": 0.05,
+    "group": "Шар"
+  },
+  "showLabel": {
+    "type": "checkbox",
+    "label": "Показывать табличку с уровнем",
+    "value": true,
+    "group": "Шар"
+  },
+  "fontsUrl": {
+    "type": "text",
+    "label": "Адрес папки со шрифтами (сайт аукциона + /fonts/)",
+    "value": "",
+    "group": "Шар"
+  },
+  "volume": {
+    "type": "slider",
+    "label": "Громкость звуков (0 — без звука)",
+    "value": 0.3,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Шар"
+  },
+  "lv1": {
+    "type": "number",
+    "label": "Ур. 1 «первый снег» — сообщений",
+    "value": 40,
+    "min": 1,
+    "group": "Уровни"
+  },
+  "lv2": {
+    "type": "number",
+    "label": "Ур. 2 «пингвинёнок» — сообщений",
+    "value": 100,
+    "min": 1,
+    "group": "Уровни"
+  },
+  "lv3": {
+    "type": "number",
+    "label": "Ур. 3 «снеговик» — сообщений",
+    "value": 180,
+    "min": 1,
+    "group": "Уровни"
+  },
+  "lv4": {
+    "type": "number",
+    "label": "Ур. 4 «ёлочка» — сообщений",
+    "value": 280,
+    "min": 1,
+    "group": "Уровни"
+  },
+  "lv5": {
+    "type": "number",
+    "label": "Ур. 5 «снежная крепость» — сообщений",
+    "value": 400,
+    "min": 1,
+    "group": "Уровни"
+  },
+  "userCooldown": {
+    "type": "number",
+    "label": "Анти-спам: засчитывать сообщения одного зрителя не чаще чем раз в N секунд",
+    "value": 3,
+    "min": 0,
+    "max": 60,
+    "group": "Уровни"
+  },
+  "ignoreCommands": {
+    "type": "checkbox",
+    "label": "Не считать команды (сообщения с «!»)",
+    "value": true,
+    "group": "Уровни"
+  },
+  "bots": {
+    "type": "text",
+    "label": "Боты, которых не считать (через запятую)",
+    "value": "nightbot, streamelements, moobot, streamlabs, fossabot, wizebot, soundalerts, sery_bot, kofistreambot",
+    "group": "Уровни"
+  },
+  "excludeOwner": {
+    "type": "checkbox",
+    "label": "Не показывать меня в топ-3",
+    "value": true,
+    "group": "Уровни"
+  },
+  "autoResetHours": {
+    "type": "number",
+    "label": "Обнулять шар, если не было сообщений N часов (новый стрим)",
+    "value": 4,
+    "min": 0,
+    "max": 48,
+    "group": "Уровни"
+  },
+  "twitchToken": {
+    "type": "text",
+    "label": "Токен Twitch (со страницы входа)",
+    "value": "",
+    "group": "Награды за баллы"
+  },
+  "rewardTree": {
+    "type": "text",
+    "label": "Название награды: украсить ёлку",
+    "value": "Украсить ёлку",
+    "group": "Награды за баллы"
+  },
+  "rewardSnowman": {
+    "type": "text",
+    "label": "Название награды: одеть снеговика",
+    "value": "Одеть снеговика",
+    "group": "Награды за баллы"
+  },
+  "rewardFish": {
+    "type": "text",
+    "label": "Название награды: покормить пингвина",
+    "value": "Покормить пингвина",
+    "group": "Награды за баллы"
+  },
+  "rewardShake": {
+    "type": "text",
+    "label": "Название награды: встряхнуть шар",
+    "value": "Встряхнуть шар",
+    "group": "Награды за баллы"
+  },
+  "shakeSeconds": {
+    "type": "number",
+    "label": "Длительность метели (секунд)",
+    "value": 10,
+    "min": 3,
+    "max": 60,
+    "group": "Награды за баллы"
+  },
+  "santaFollow": {
+    "type": "checkbox",
+    "label": "Санта летит на новый фолловер",
+    "value": true,
+    "group": "Санта"
+  },
+  "santaRaid": {
+    "type": "checkbox",
+    "label": "Санта летит на рейд",
+    "value": true,
+    "group": "Санта"
+  },
+  "santaSub": {
+    "type": "checkbox",
+    "label": "Санта летит на подписку (купленную и подаренную)",
+    "value": true,
+    "group": "Санта"
+  },
+  "cmdStart": {
+    "type": "text",
+    "label": "Команда: запустить праздник",
+    "value": "!праздник",
+    "group": "Праздник и команды"
+  },
+  "cmdStop": {
+    "type": "text",
+    "label": "Команда: свернуть праздник",
+    "value": "!праздник стоп",
+    "group": "Праздник и команды"
+  },
+  "cmdReset": {
+    "type": "text",
+    "label": "Команда: обнулить шар",
+    "value": "!шар сброс",
+    "group": "Праздник и команды"
+  },
+  "allowMods": {
+    "type": "checkbox",
+    "label": "Модераторы тоже могут писать эти команды",
+    "value": false,
+    "group": "Праздник и команды"
+  },
+  "autoCloseSeconds": {
+    "type": "number",
+    "label": "Сворачивать праздник сам через N секунд (0 — только командой)",
+    "value": 30,
+    "min": 0,
+    "max": 600,
+    "group": "Праздник и команды"
+  },
+  "showStatus": {
+    "type": "checkbox",
+    "label": "Показывать статус Twitch в редакторе",
+    "value": true,
+    "group": "Проверка"
+  },
+  "testCommands": {
+    "type": "checkbox",
+    "label": "Тестовые команды в чате (только для меня): !шар уровень, !шар ёлка, !шар снеговик, !шар рыбка, !шар метель, !шар санта",
+    "value": true,
+    "group": "Проверка"
+  },
+  "testMsg": {
+    "type": "button",
+    "label": "Следующий уровень (добавить сообщения)",
+    "value": "testMsg",
+    "group": "Проверка"
+  },
+  "testTree": {
+    "type": "button",
+    "label": "Украсить ёлку",
+    "value": "testTree",
+    "group": "Проверка"
+  },
+  "testSnowman": {
+    "type": "button",
+    "label": "Одеть снеговика",
+    "value": "testSnowman",
+    "group": "Проверка"
+  },
+  "testFish": {
+    "type": "button",
+    "label": "Покормить пингвина",
+    "value": "testFish",
+    "group": "Проверка"
+  },
+  "testShake": {
+    "type": "button",
+    "label": "Встряхнуть шар",
+    "value": "testShake",
+    "group": "Проверка"
+  },
+  "testSanta": {
+    "type": "button",
+    "label": "Запустить Санту",
+    "value": "testSanta",
+    "group": "Проверка"
+  },
+  "testFinale": {
+    "type": "button",
+    "label": "Праздник: открыть / свернуть",
+    "value": "testFinale",
+    "group": "Проверка"
+  },
+  "resetGlobe": {
+    "type": "button",
+    "label": "Обнулить шар",
+    "value": "resetGlobe",
+    "group": "Проверка"
+  }
+}
