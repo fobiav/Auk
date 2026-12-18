@@ -34,6 +34,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 .np-sc { font-family: 'SunaHamiltone', cursive; font-variant-ligatures: none; color: #DCE6FA; line-height: 1.1; letter-spacing: 0; }
 .np-clip { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); }
 .np-title { white-space: nowrap; line-height: 1.25; display: inline-block; }
+.np-title { will-change: transform; }
 .np-title.run { animation: npRun var(--dur, 10s) ease-in-out infinite alternate; }
 .np-by { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
 .np-by svg { flex: none; }
@@ -50,7 +51,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #sm-status.on { display: block; }
 
 @keyframes npSpin { to { transform: rotate(360deg); } }
-@keyframes npRun { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0px)); } }
+@keyframes npRun { 0%, 12% { transform: translate3d(0,0,0); } 88%, 100% { transform: translate3d(var(--shift, 0px),0,0); } }
 
 </style>
 </head>
@@ -62,6 +63,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
   </div>
   <div id="sm-players">
     <div id="sm-bg"></div>
+    <div id="sm-bg2"></div>
     <div id="sm-req"></div>
     <div id="sm-probe"></div>
     <div id="sm-vk"></div>
@@ -241,10 +243,11 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     remote.players[this.name] = this;
     rpost({ sm: 'create', name: this.name, vars: (opts && opts.playerVars) || {}, videoId: (opts && opts.videoId) || '' });
   }
-  ['loadVideoById', 'cueVideoById', 'playVideo', 'pauseVideo', 'stopVideo', 'nextVideo', 'playVideoAt', 'setShuffle', 'setVolume', 'mute', 'cuePlaylist'].forEach(function (fn) {
+  ['loadVideoById', 'cueVideoById', 'playVideo', 'pauseVideo', 'stopVideo', 'nextVideo', 'playVideoAt', 'setShuffle', 'setVolume', 'mute', 'cuePlaylist', 'seekTo'].forEach(function (fn) {
     RemotePlayer.prototype[fn] = function () {
       var args = [].slice.call(arguments);
       if (fn === 'pauseVideo' && this.snap.state === 1) { this.snap.t = this.getCurrentTime(); this.snap.state = 2; this.snap.at = Date.now(); }
+      if (fn === 'seekTo') { this.snap.t = +args[0] || 0; this.snap.at = Date.now(); }
       rpost({ sm: 'call', name: this.name, fn: fn, args: args });
     };
   });
@@ -341,8 +344,11 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 
   var ytCommon = null, bgErrors = 0;
   var PLACEHOLDER = 'jNQXAC9IVRw';
-  /* Фоновый плейлист играет песни по одной из списка (встраивание плейлистов YouTube ненадёжно). */
+  /* Фоновый плейлист: два плеера. Пока играет один, второй заранее грузит следующую песню
+     и ждёт на паузе — переключение происходит мгновенно, без тишины. */
   var bgOrder = [], bgPos = -1, bgLoaded = false, bgForce = null, bgBad = {}, bgCurId = '';
+  var bgS = null, bgSId = '', bgSOk = false, bgSLoading = false, bgSwapAt = 0;
+  var ID_RE = /^[A-Za-z0-9_-]{11}$/;
   function bgIds() {
     if (Array.isArray(ui.bgItems) && ui.bgItems.length) return ui.bgItems;
     var out = [], re = /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/g, m, txt = String(fd.playlist || '');
@@ -350,23 +356,79 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     return out;
   }
   function bgReshuffle() {
-    var n = bgIds().length;
-    bgOrder = []; for (var i = 0; i < n; i++) bgOrder.push(i);
-    if (fd.shuffle !== false) for (var j = n - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = bgOrder[j]; bgOrder[j] = bgOrder[k]; bgOrder[k] = t; }
+    bgOrder = bgIds().slice();
+    if (fd.shuffle !== false) for (var j = bgOrder.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = bgOrder[j]; bgOrder[j] = bgOrder[k]; bgOrder[k] = t; }
     bgPos = -1;
+    bgSId = ''; bgSOk = false;
+  }
+  /* какая песня будет следующей (порядок не сдвигает, кроме пропуска нерабочих) */
+  function bgPeekId() {
+    if (bgForce) return bgForce;
+    var ids = bgIds(); if (!ids.length) return '';
+    if (bgOrder.length !== ids.length) bgReshuffle();
+    for (var g = 0; g <= bgOrder.length; g++) {
+      if (bgPos + 1 >= bgOrder.length) {
+        var last = bgOrder[bgOrder.length - 1];
+        bgReshuffle();
+        if (bgOrder.length > 1 && bgOrder[0] === last) { bgOrder[0] = bgOrder[1]; bgOrder[1] = last; }
+      }
+      var id = bgOrder[bgPos + 1];
+      if (!bgBad[id] || bgOrder.length < 2) return id;
+      bgPos++;
+    }
+    return bgOrder[bgPos + 1] || '';
+  }
+  function bgPreload() {
+    if (!bgS || !bgS.__ready || !bg || !bgReady) return;
+    var id = bgPeekId();
+    if (!id || id === bgSId) return;
+    bgSId = id; bgSOk = false; bgSLoading = true;
+    try { bgS.setVolume(0); bgS.loadVideoById(id); } catch (e) { bgSLoading = false; }
+  }
+  /* ставим приготовленный плеер вместо играющего */
+  function bgSwap(id) {
+    if (!bgS || !bgSOk || bgSId !== id) return false;
+    var old = bg;
+    bg = bgS; bgS = old;
+    bgSId = ''; bgSOk = false; bgSLoading = false;
+    bgCurId = id; bgLoaded = true; bgSwapAt = Date.now();
+    try { old.pauseVideo(); } catch (e) {}
+    try { bg.setVolume(vol(fd.bgVolume, 40)); bg.playVideo(); } catch (e) {}
+    setTimeout(bgPreload, 1500);
+    return true;
   }
   function bgNext() {
     var ids = bgIds();
     if (!bg || !bgReady || !ids.length) return;
-    if (bgPos < -1) bgPos = -1;
-    if (bgOrder.length !== ids.length) bgReshuffle();
-    bgPos++;
-    if (bgPos >= bgOrder.length) { var lastI = bgOrder[bgOrder.length - 1]; bgReshuffle(); bgPos = 0; if (bgOrder.length > 1 && bgOrder[0] === lastI) { bgOrder[0] = bgOrder[1]; bgOrder[1] = lastI; } }
+    var nextId = bgPeekId();
+    if (!nextId) return;
+    if (bgForce) bgForce = null; else bgPos++;
     bgLoaded = true;
-    var nextId = ids[bgOrder[bgPos]];
-    if (bgForce) { nextId = bgForce; bgForce = null; bgPos--; }
+    if (bgSwap(nextId)) return;
     bgCurId = nextId;
     try { bg.setVolume(vol(fd.bgVolume, 40)); bg.loadVideoById(nextId); } catch (e) {}
+    setTimeout(bgPreload, 2000);
+  }
+  /* список песен изменили на ходу: порядок и текущее место сохраняем */
+  function bgUpdateItems(upd) {
+    var oldOrder = bgOrder.slice(), cur = bgCurId, pos = bgPos;
+    setUi('bgItems', upd);
+    if (!oldOrder.length) { bgOrder = []; bgPos = -1; return; }
+    var set = {}; upd.forEach(function (id) { set[id] = 1; });
+    var kept = oldOrder.filter(function (id) { return set[id]; });
+    var have = {}; kept.forEach(function (id) { have[id] = 1; });
+    var idx = kept.indexOf(cur), np;
+    if (idx >= 0) np = idx;
+    else { var n = 0; for (var i = 0; i <= pos && i < oldOrder.length; i++) if (set[oldOrder[i]]) n++; np = n - 1; }
+    upd.forEach(function (id) {
+      if (have[id]) return; have[id] = 1;
+      var from = Math.max(np + 1, 0);
+      var at = fd.shuffle === false ? kept.length : from + Math.floor(Math.random() * (kept.length - from + 1));
+      kept.splice(at, 0, id);
+    });
+    bgOrder = kept; bgPos = np;
+    if (bgSId && (!set[bgSId] || bgPeekId() !== bgSId)) { bgSId = ''; bgSOk = false; }
+    bgPreload();
   }
   function createBg() {
     if (!bgIds().length) { status('yt', 'Фоновый плейлист пуст — добавь список песен в пульте (кнопка «+ список песен»)'); return; }
@@ -374,38 +436,68 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     if (bg) { pushState(); return; }
     bgErrors = 0;
     status('yt', 'Фоновый плеер: загружаю…');
-    bg = new YT.Player('sm-bg', Object.assign({}, ytCommon, {
-      videoId: bgIds()[0] || PLACEHOLDER,
-      events: {
-        onReady: function () {
-          bgReady = true;
-          status('yt', '');
-          bg.setVolume(vol(fd.bgVolume, 40));
-          bgReshuffle();
-          if (!queue.length && !paused && mode !== 'req') { mode = 'bg'; bgNext(); }
-          showQueueStatus(); pushState();
-        },
-        onStateChange: onBgState,
-        onError: function (e) {
-          bgErrors++;
-          if (bgCurId) { bgBad[bgCurId] = (e && e.data) || 1; }
-          status('yt', bgErrors > 5 ? 'Фоновый плейлист: много песен подряд не включаются (ошибка YouTube ' + (e && e.data) + ')' : '');
-          if (mode === 'bg' && bgErrors <= 30) bgNext();
+    function mk(elId) {
+      return new YT.Player(elId, Object.assign({}, ytCommon, {
+        videoId: bgIds()[0] || PLACEHOLDER,
+        events: {
+          onReady: function (e) { onBgReady(e.target); },
+          onStateChange: function (e) { onBgState(e, e.target); },
+          onError: function (e) { onBgError(e, e.target); }
         }
-      }
-    }));
+      }));
+    }
+    bg = mk('sm-bg');
+    bgS = mk('sm-bg2');
+  }
+  function onBgReady(p) {
+    p.__ready = true;
+    if (p === bg) {
+      bgReady = true;
+      status('yt', '');
+      bg.setVolume(vol(fd.bgVolume, 40));
+      bgReshuffle();
+      if (!queue.length && !paused && mode !== 'req') { mode = 'bg'; bgNext(); }
+      showQueueStatus(); pushState();
+    } else {
+      try { p.setVolume(0); } catch (e) {}
+      setTimeout(bgPreload, 1500);
+    }
+  }
+  function onBgError(e, p) {
+    if (p !== bg) {
+      if (bgSId) bgBad[bgSId] = (e && e.data) || 1;
+      bgSId = ''; bgSOk = false; bgSLoading = false;
+      setTimeout(bgPreload, 500);
+      return;
+    }
+    bgErrors++;
+    if (bgCurId) { bgBad[bgCurId] = (e && e.data) || 1; }
+    status('yt', bgErrors > 5 ? 'Фоновый плейлист: много песен подряд не включаются (ошибка YouTube ' + (e && e.data) + ')' : '');
+    if (mode === 'bg' && bgErrors <= 30) bgNext();
   }
   function startBg() {
     if (!bg || !bgReady) { mode = 'idle'; return; }
     mode = 'bg';
     if (!bgLoaded) bgNext(); else { try { bg.playVideo(); } catch (e) {} }
   }
-  function onBgState(e) {
+  function showBgNow(p, tries) {
+    if (p !== bg || mode !== 'bg') return;
+    var d = {}; try { d = bg.getVideoData() || {}; } catch (er) {}
+    if (!d.title && tries < 10) { setTimeout(function () { showBgNow(p, tries + 1); }, 400); return; }
+    if (d.video_id) delete bgBad[d.video_id];
+    show({ kind: fd.labelPlaylist || 'плейлист', by: fd.ownerName || 'Suna Nort', title: cleanTitle(d.title, d.author), vid: d.video_id || bgCurId || '', key: 'bg:' + (d.video_id || bgCurId) + ':' + bgPos });
+  }
+  function onBgState(e, p) {
+    p = p || bg;
+    if (p !== bg) {
+      /* запасной плеер догрузил песню: ставим на паузу и ждём своей очереди */
+      if (e.data === 1 && bgSLoading) { bgSLoading = false; bgSOk = true; try { p.pauseVideo(); p.seekTo(0, true); } catch (er) {} }
+      return;
+    }
     if (e.data === 1) { bgErrors = 0; }
     if (e.data === 1 && mode === 'bg') {
-      var d = {}; try { d = bg.getVideoData() || {}; } catch (er) {}
-      if (d.video_id) delete bgBad[d.video_id];
-      show({ kind: fd.labelPlaylist || 'плейлист', by: fd.ownerName || 'Suna Nort', title: cleanTitle(d.title, d.author), vid: d.video_id || '', key: 'bg:' + d.video_id + ':' + bgPos });
+      showBgNow(p, 0);
+      if (!bgSOk && !bgSLoading) setTimeout(bgPreload, 1500);
     }
     if (e.data === 1 && mode !== 'bg') { try { bg.pauseVideo(); } catch (er) {} }
     if (e.data === 0 && mode === 'bg') {
@@ -414,22 +506,26 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     }
   }
 
-  // Следим за концом фонового трека: если есть заказы — ставим фон на паузу перед переходом на следующий.
+  // Следим за концом фонового трека: с заказами — ставим фон на паузу, без них — переключаемся заранее, без паузы.
   setInterval(function () {
     if (paused) return;
-    if (mode === 'bg' && bg && bgReady && queue.length) {
+    if (mode === 'bg' && bg && bgReady) {
       try {
         var dur = bg.getDuration(), t = bg.getCurrentTime();
-        if (dur > 0 && dur - t < 0.8 && bg.getPlayerState() === 1) {
-          bg.pauseVideo();
-          bgWaiting = true;
-          mode = 'idle';
-          maybeStartRequests();
+        if (dur > 0 && bg.getPlayerState() === 1 && Date.now() - bgSwapAt > 3000) {
+          if (queue.length && dur - t < 0.8) {
+            bg.pauseVideo();
+            bgWaiting = true;
+            mode = 'idle';
+            maybeStartRequests();
+          } else if (!queue.length && dur - t < 0.45 && bgSOk) {
+            bgNext();
+          }
         }
       } catch (e) {}
     }
     if (mode === 'idle' && !queue.length && bg && bgReady && !current) resumeBg();
-  }, 250);
+  }, 200);
 
   function resumeBg() {
     if (!bg || !bgReady || paused) { mode = 'idle'; return; }
@@ -640,16 +736,33 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     var y = pos.charAt(0) === 't' ? m : 1080 - m - h;
     p.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(' + s + ')';
   }
-  function fitTitle() {
+  /* Бегущая строка: считаем ширину после загрузки шрифта и перепроверяем, пока размеры не устоятся */
+  var fitTimers = [];
+  function fitTitleNow() {
     var t = document.querySelector('#sm-plate .np-title');
     var c = document.querySelector('#sm-plate .np-clip');
     if (!t || !c) return;
-    var over = t.scrollWidth - c.clientWidth;
+    placePlate();
+    var over = Math.ceil(t.scrollWidth - c.clientWidth);
+    var cur = t.style.getPropertyValue('--shift');
     if (over > 4) {
-      t.style.setProperty('--shift', (-over - 4) + 'px');
-      t.style.setProperty('--dur', Math.max(6, over / 25) + 's');
+      var shift = (-over - 4) + 'px', dur = Math.max(6, over / 25) + 's';
+      if (t.classList.contains('run') && cur === shift) return;   // ничего не изменилось — не дёргаем анимацию
+      t.classList.remove('run');
+      t.style.setProperty('--shift', shift);
+      t.style.setProperty('--dur', dur);
+      void t.offsetWidth;                                         // перезапуск анимации
       t.classList.add('run');
+    } else if (t.classList.contains('run')) {
+      t.classList.remove('run');
+      t.style.removeProperty('--shift');
     }
+  }
+  function fitTitle() {
+    fitTimers.forEach(clearTimeout); fitTimers = [];
+    fitTitleNow();
+    [150, 600, 1500, 3500].forEach(function (ms) { fitTimers.push(setTimeout(fitTitleNow, ms)); });
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitleNow); } catch (e) {}
   }
   function show(info) {
     lastInfo = info;
@@ -740,7 +853,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     var ids = (items || []).filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
     if (!ids.length) return;
     setUi('bgItems', ids); setUi('bgKey', String(key || ''));
-    bgOrder = []; bgPos = -1;
+    bgOrder = []; bgPos = -1; bgSId = ''; bgSOk = false;
     if (!bg) { createBg(); return; }
     if (!bgReady) return;
     bgReshuffle();
@@ -773,13 +886,13 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
       case 'playlistUpdate':
         if (String(c.key || '') === String(ui.bgKey || '')) {
           var upd = (c.items || []).filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
-          if (upd.length) { setUi('bgItems', upd); bgOrder = []; bgPos = -1; }
+          if (upd.length) bgUpdateItems(upd);
         }
         break;
       case 'bgPlay':
         if (!/^[A-Za-z0-9_-]{11}$/.test(String(c.id || ''))) break;
         if (c.key && String(c.key) !== String(ui.bgKey || '') && Array.isArray(c.items) && c.items.length) {
-          setUi('bgItems', c.items.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); })); setUi('bgKey', String(c.key)); bgOrder = []; bgPos = -1;
+          setUi('bgItems', c.items.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); })); setUi('bgKey', String(c.key)); bgOrder = []; bgPos = -1; bgSId = ''; bgSOk = false;
         }
         bgForce = String(c.id);
         if (!bg) { createBg(); break; }
@@ -789,7 +902,15 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
         if (bgOrder.length !== bgIds().length) bgReshuffle();
         bgNext();
         break;
-      case 'shuffle': bgReshuffle(); if (mode === 'bg') bgNext(); break;
+      case 'shuffle': bgReshuffle(); if (mode === 'bg') bgNext(); else bgPreload(); break;
+      case 'seek':
+        var sv = +c.value;
+        if (isNaN(sv) || sv < 0) break;
+        try {
+          if (mode === 'bg' && bg) bg.seekTo(sv, true);
+          else if (mode === 'req' && current && current.src === 'yt' && req) req.seekTo(sv, true);
+        } catch (e) {}
+        break;
       case 'plate':
         if (c.value) { setUi('showMode', ui._prevShow || 'always'); redrawPlate(); }
         else { if (fd.showMode !== 'off') ui._prevShow = fd.showMode; setUi('showMode', 'off'); hidePlate(); $('sm-plate').innerHTML = ''; }
@@ -822,6 +943,8 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
       accepting: fd.accepting !== false,
       bgVolume: vol(fd.bgVolume, 40), reqVolume: vol(fd.reqVolume, 60),
       plate: fd.showMode !== 'off', light: !!fd.lightBg, position: fd.position || 'tl', layout: fd.layout || 'row',
+      seekable: (mode === 'bg') || (mode === 'req' && !!current && current.src === 'yt'),
+      next: (function () { var o = []; if (bgForce) o.push(bgForce); return o.concat(bgOrder.slice(bgPos + 1, bgPos + 16)).slice(0, 15); })(),
       bad: bgBad, playlist: ui.bgKey || '', bgCount: bgIds().length, hasBg: !!(bg && bgReady),
       diag: Object.keys(statusLines).filter(function (k) { return k !== 'q' && statusLines[k]; }).map(function (k) { return statusLines[k]; })
     };
