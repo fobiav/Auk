@@ -116,7 +116,7 @@
       el('path', { d: 'M' + x + ' ' + (y - 6) + 'q-5-6-6-1q1 3 6 1q5 2 6-1q-1-5-6 1z', fill: '#7E96D4', stroke: '#2A2F6E', 'stroke-width': 0.8, 'stroke-linejoin': 'round' }, gg);
     });
     // большой Санта для праздника — копия маленького
-    $('sg-bigG').appendChild($('santa').firstElementChild.cloneNode(true));
+    if ($('sg-bigG') && $('santa')) $('sg-bigG').appendChild($('santa').firstElementChild.cloneNode(true));
   }
 
   function levelOf(c) { var lv = 0; for (var i = 0; i < thresholds.length; i++) if (c >= thresholds[i]) lv = i; return lv; }
@@ -332,7 +332,7 @@
   /* ---------------- Санта ---------------- */
   var santaQueue = 0, santaBusy = false;
   function santaTrigger() {
-    if (!S || santaQueue >= 3) return;
+    if (!S || !$('santa') || santaQueue >= 3) return;
     santaQueue++;
     if (!santaBusy) nextSanta();
   }
@@ -364,6 +364,7 @@
   }
   function bigSanta() {
     var g = $('sg-bigG');
+    if (!g || !g.children.length) return;
     restartClass(g, 'fly');
     SND.santa();
     setTimeout(function () { g.classList.remove('fly'); }, 8300);
@@ -603,6 +604,7 @@
     channelLogin = String(channel || '').toLowerCase();
     isEditor = !!editor;
     buildGlobe();
+    if (isEditor && !$('santa')) status('html', 'Во вкладке HTML старый код — замени её файлом snow-globe-HTML.html (там Санта и подарки).');
     applySettings();
     fitStage();
     window.addEventListener('resize', fitStage);
